@@ -70,6 +70,27 @@
     "##########################"
   ];
 
+  // 29x17 Chamber 3 maze layout ("Off-Beat Mutes") with interconnected corridors, turns, dead ends, spawn (S), and exit (E)
+  var LEVEL_3_LAYOUT = [
+    "#############################",
+    "#.S.#.......#...#.........#.#",
+    "#.#.#.#####.#.#.#.#######.#.#",
+    "#.#...#...#...#.#.#.....#...#",
+    "#.#####.#.#####.#.#.###.###.#",
+    "#.......#.......#...#.#.....#",
+    "#.###.#####.#########.#.#####",
+    "#.#.#.#...#.....#.....#.....#",
+    "#.#...#.#.###.#.#.#########.#",
+    "#.#####.#.....#...#.......#.#",
+    "#.....#.#######.###.#####.#.#",
+    "#####.#.......#.#...#...#.#.#",
+    "#...#.#######.#.#.###.#.#.#.#",
+    "#.#.#...#.....#.#...#.#...#.#",
+    "#.#.###.#.#####.###.#.#####.#",
+    "#.#.......#.........#......E#",
+    "#############################"
+  ];
+
   var LEVEL_MANIFEST = [
     {
       id: 1,
@@ -106,7 +127,16 @@
         { col: 22, row: 9, phaseOffset: 0 }
       ]
     },
-    { id: 3, name: "Off-Beat Mutes", bpm: 100, grid: [], heatSources: [] },
+    {
+      id: 3,
+      name: "Off-Beat Mutes",
+      bpm: 100,
+      theme: "offbeat-maze",
+      grid: parseGrid(LEVEL_3_LAYOUT),
+      heatSources: [],
+      sensors: [],
+      dampeners: []
+    },
     { id: 4, name: "Syncopated Bridges", bpm: 108, grid: [], heatSources: [] },
     { id: 5, name: "The Grand Bolometer Vault", bpm: 116, grid: [], heatSources: [] }
   ];

@@ -47,6 +47,30 @@
     },
 
     getChamberPalette: function (levelInfo) {
+      if (levelInfo && levelInfo.theme === "offbeat-maze") {
+        return {
+          backdropCenter: "#0d1f26",
+          backdropMid: "#071116",
+          backdropEdge: "#03070a",
+          wallBase: "#050b0e",
+          wallFace: "#12262f",
+          wallCap: "#1a3742",
+          wallCatch: "rgba(20, 184, 166, 0.38)",
+          wallTrim: "rgba(245, 158, 11, 0.34)",
+          sconceGlow: "rgba(56, 189, 248, ",
+          sconceCore: "rgba(125, 211, 252, ",
+          floorEven: "rgba(11, 22, 28, 0.94)",
+          floorOdd: "rgba(9, 18, 23, 0.94)",
+          floorSeam: "rgba(34, 72, 82, 0.45)",
+          floorInlay: "rgba(20, 184, 166, 0.045)",
+          rivetColor: "rgba(245, 158, 11, 0.18)",
+          headerBorder: "rgba(56, 189, 248, 0.44)",
+          headerText: "rgba(125, 211, 252, 0.95)",
+          keyInlay: false,
+          mazeInlay: true
+        };
+      }
+
       if (levelInfo && levelInfo.theme === "fragile-keys") {
         return {
           backdropCenter: "#1c1528",
@@ -650,6 +674,15 @@
         ctx.fillRect(x + 14, y + size * 0.5 - 1, size - 28, 2);
       }
 
+      // Acoustic waveguide inlays for Chamber 3 maze corridors
+      if (pal.mazeInlay) {
+        ctx.fillStyle = "rgba(20, 184, 166, 0.075)";
+        ctx.fillRect(x + size * 0.5 - 1, y + 12, 2, size - 24);
+        ctx.fillRect(x + 12, y + size * 0.5 - 1, size - 24, 2);
+        ctx.fillStyle = "rgba(245, 158, 11, 0.11)";
+        ctx.fillRect(x + size * 0.5 - 2, y + size * 0.5 - 2, 4, 4);
+      }
+
       // Subtle corner acoustic rivets
       ctx.fillStyle = pal.rivetColor;
       ctx.fillRect(x + 4, y + 4, 2, 2);
@@ -831,7 +864,7 @@
               progress.total +
               ")";
         } else {
-          bannerText = "EXIT SEALED · SENSOR NETWORKS PENDING NEXT PHASE";
+          bannerText = "EXIT SEALED · CHAMBER OBJECTIVES PENDING NEXT PHASE";
         }
         alpha = Math.min(1, game.lockedExitNoticeMs / 350);
         borderColor = "rgba(239, 68, 68, 0.72)";

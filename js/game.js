@@ -603,8 +603,13 @@
           this.currentLevelNumber + " / " + Constants.TOTAL_LEVELS;
       }
       if (this.ui.hudHeatLabel) {
-        this.ui.hudHeatLabel.textContent =
-          progress.kind === "sensor" ? "Sensor Network" : "Heat Sources";
+        if (progress.kind === "sensor") {
+          this.ui.hudHeatLabel.textContent = "Sensor Network";
+        } else if (progress.total === 0) {
+          this.ui.hudHeatLabel.textContent = "Objectives";
+        } else {
+          this.ui.hudHeatLabel.textContent = "Heat Sources";
+        }
       }
       if (this.ui.hudHeat) {
         this.ui.hudHeat.textContent = progress.detected + " / " + progress.total;
