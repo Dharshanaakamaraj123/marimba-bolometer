@@ -46,17 +46,64 @@
       this.ctx.fillRect(0, 0, Constants.CANVAS_WIDTH, Constants.CANVAS_HEIGHT);
     },
 
-    renderChamberBackdrop: function (elapsedMs) {
+    getChamberPalette: function (levelInfo) {
+      if (levelInfo && levelInfo.theme === "fragile-keys") {
+        return {
+          backdropCenter: "#1c1528",
+          backdropMid: "#0f0d19",
+          backdropEdge: "#05050b",
+          wallBase: "#0b0912",
+          wallFace: "#271d30",
+          wallCap: "#362842",
+          wallCatch: "rgba(251, 146, 60, 0.36)",
+          wallTrim: "rgba(20, 184, 166, 0.3)",
+          sconceGlow: "rgba(20, 184, 166, ",
+          sconceCore: "rgba(94, 234, 212, ",
+          floorEven: "rgba(27, 20, 34, 0.94)",
+          floorOdd: "rgba(21, 16, 28, 0.94)",
+          floorSeam: "rgba(128, 82, 56, 0.42)",
+          floorInlay: "rgba(251, 191, 36, 0.045)",
+          rivetColor: "rgba(251, 146, 60, 0.18)",
+          headerBorder: "rgba(20, 184, 166, 0.45)",
+          headerText: "rgba(94, 234, 212, 0.95)",
+          keyInlay: true
+        };
+      }
+
+      return {
+        backdropCenter: "#121a2d",
+        backdropMid: "#0a0e18",
+        backdropEdge: "#05070b",
+        wallBase: "#0a0f1a",
+        wallFace: "#1a2438",
+        wallCap: "#23304a",
+        wallCatch: "rgba(245, 158, 11, 0.28)",
+        wallTrim: "rgba(56, 189, 248, 0.26)",
+        sconceGlow: "rgba(245, 158, 11, ",
+        sconceCore: "rgba(251, 191, 36, ",
+        floorEven: "rgba(16, 23, 38, 0.92)",
+        floorOdd: "rgba(13, 19, 32, 0.92)",
+        floorSeam: "rgba(38, 50, 76, 0.45)",
+        floorInlay: "rgba(255, 255, 255, 0.028)",
+        rivetColor: "rgba(56, 189, 248, 0.1)",
+        headerBorder: "rgba(245, 158, 11, 0.36)",
+        headerText: "rgba(245, 158, 11, 0.94)",
+        keyInlay: false
+      };
+    },
+
+    renderChamberBackdrop: function (elapsedMs, levelInfo) {
       var ctx = this.ctx;
       var w = Constants.CANVAS_WIDTH;
       var h = Constants.CANVAS_HEIGHT;
       var tile = Constants.TILE_SIZE;
+      var palette = this.getChamberPalette(levelInfo);
 
       // Deep chamber radial gradient
       var bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.45, 40, w * 0.5, h * 0.5, w * 0.65);
-      bgGrad.addColorStop(0, "#121a2d");
-      bgGrad.addColorStop(0.55, "#0a0e18");
-      bgGrad.addColorStop(1, "#05070b");
+      bgGrad.addColorStop(0, palette.backdropCenter);
+      bgGrad.addColorStop(0.55, palette.backdropMid);
+      bgGrad.addColorStop(1, palette.backdropEdge);
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, w, h);
 
@@ -154,15 +201,16 @@
       return grid[row][col] === Constants.TILE_TYPES.WALL;
     },
 
-    renderWallTile: function (grid, col, row, x, y, size, elapsedMs) {
+    renderWallTile: function (grid, col, row, x, y, size, elapsedMs, palette) {
       var ctx = this.ctx;
+      var pal = palette || this.getChamberPalette(null);
       var upWall = this.isWallAt(grid, col, row - 1);
       var downWall = this.isWallAt(grid, col, row + 1);
       var leftWall = this.isWallAt(grid, col - 1, row);
       var rightWall = this.isWallAt(grid, col + 1, row);
 
       // Base dark obsidian masonry body
-      ctx.fillStyle = "#0a0f1a";
+      ctx.fillStyle = pal.wallBase;
       ctx.fillRect(x, y, size, size);
 
       // Connected raised stone/baffle body (extends cleanly across adjacent wall tiles)
@@ -176,7 +224,7 @@
       var faceW = size - padLeft - padRight;
       var faceH = size - padTop - padBottom;
 
-      ctx.fillStyle = "#1a2438";
+      ctx.fillStyle = pal.wallFace;
       ctx.fillRect(faceX, faceY, faceW, faceH);
 
       // Inner chamfered acoustic cap
@@ -185,7 +233,7 @@
       var capTop = upWall ? 0 : 5;
       var capBottom = downWall ? 0 : 10;
 
-      ctx.fillStyle = "#23304a";
+      ctx.fillStyle = pal.wallCap;
       ctx.fillRect(
         x + capLeft,
         y + capTop,
@@ -199,13 +247,13 @@
       ctx.fillRect(x + 22, y + 8, 4, size - 20);
       ctx.fillRect(x + 32, y + 8, 4, size - 20);
 
-      // Exposed edges only: warm bronze-amber top catchlight & cool cyan edge trim
+      // Exposed edges only: warm bronze-amber top catchlight & cool edge trim
       if (!upWall) {
-        ctx.fillStyle = "rgba(245, 158, 11, 0.28)";
+        ctx.fillStyle = pal.wallCatch;
         ctx.fillRect(faceX + 1, faceY + 1, faceW - 2, 2);
       }
 
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.26)";
+      ctx.strokeStyle = pal.wallTrim;
       ctx.lineWidth = 1;
       ctx.beginPath();
       if (!upWall) {
@@ -240,16 +288,53 @@
         var sx = x + size * 0.5;
         var sy = isTopBoundary ? y + size - 8 : (isBottomBoundary ? y + 8 : y + size * 0.5);
 
-        ctx.fillStyle = "rgba(245, 158, 11, " + (0.12 + sconcePulse * 0.1).toFixed(3) + ")";
+        ctx.fillStyle = pal.sconceGlow + (0.12 + sconcePulse * 0.1).toFixed(3) + ")";
         ctx.beginPath();
         ctx.arc(sx, sy, 8, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = "rgba(251, 191, 36, " + (0.55 + sconcePulse * 0.3).toFixed(3) + ")";
+        ctx.fillStyle = pal.sconceCore + (0.55 + sconcePulse * 0.3).toFixed(3) + ")";
         ctx.beginPath();
         ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
         ctx.fill();
       }
+    },
+
+    renderVoidTile: function (grid, col, row, x, y, size, elapsedMs) {
+      var ctx = this.ctx;
+      var cx = x + size * 0.5;
+      var cy = y + size * 0.5;
+
+      // Deep acoustic resonator chasm
+      ctx.fillStyle = "#030408";
+      ctx.fillRect(x, y, size, size);
+
+      var chasmGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, size * 0.72);
+      chasmGrad.addColorStop(0, "rgba(1, 2, 6, 0.96)");
+      chasmGrad.addColorStop(1, "rgba(15, 18, 32, 0.65)");
+      ctx.fillStyle = chasmGrad;
+      ctx.fillRect(x, y, size, size);
+
+      // Faint cylindrical resonator tube mouth deep below
+      var tubePulse = 0.5 + 0.5 * Math.sin((elapsedMs || 0) * 0.0018 + col * 0.6 + row);
+      ctx.strokeStyle = "rgba(20, 184, 166, " + (0.08 + tubePulse * 0.06).toFixed(3) + ")";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Suspended platform rim shadows from adjacent walkable tiles
+      var VOID_TYPE = Constants.TILE_TYPES.VOID;
+      var hasLeftEdge = col > 0 && grid[row][col - 1] !== VOID_TYPE;
+      var hasRightEdge = col < grid[row].length - 1 && grid[row][col + 1] !== VOID_TYPE;
+      var hasTopEdge = row > 0 && grid[row - 1][col] !== VOID_TYPE;
+      var hasBottomEdge = row < grid.length - 1 && grid[row + 1][col] !== VOID_TYPE;
+
+      ctx.fillStyle = "rgba(148, 163, 184, 0.16)";
+      if (hasTopEdge) ctx.fillRect(x, y, size, 2);
+      if (hasBottomEdge) ctx.fillRect(x, y + size - 2, size, 2);
+      if (hasLeftEdge) ctx.fillRect(x, y, 2, size);
+      if (hasRightEdge) ctx.fillRect(x + size - 2, y, 2, size);
     },
 
     renderUnstableTile: function (tileState, x, y, size, elapsedMs) {
@@ -509,7 +594,9 @@
 
         // Small locked progress label above tile
         ctx.font = "700 9px 'Segoe UI', system-ui, sans-serif";
-        var lockLabel = "LOCKED " + progress.detected + "/" + progress.total;
+        var lockLabel = progress.total > 0
+          ? "LOCKED " + progress.detected + "/" + progress.total
+          : "SEALED";
         var lockW = ctx.measureText(lockLabel).width + 10;
         var lockX = cx - lockW * 0.5;
         var lockY = y - 15;
@@ -527,9 +614,14 @@
       ctx.restore();
     },
 
-    renderFloorTile: function (grid, col, row, x, y, size, elapsedMs, unstableTileMap, game) {
+    renderFloorTile: function (grid, col, row, x, y, size, elapsedMs, unstableTileMap, game, palette) {
       var ctx = this.ctx;
+      var pal = palette || this.getChamberPalette(null);
       var tile = grid[row][col];
+      if (tile === Constants.TILE_TYPES.VOID) {
+        this.renderVoidTile(grid, col, row, x, y, size, elapsedMs);
+        return;
+      }
       if (tile === Constants.TILE_TYPES.UNSTABLE) {
         var tileState = unstableTileMap ? unstableTileMap[col + "_" + row] : null;
         this.renderUnstableTile(tileState, x, y, size, elapsedMs);
@@ -538,19 +630,28 @@
       var isEven = (row + col) % 2 === 0;
 
       // Walkable percussion chamber slate tile
-      ctx.fillStyle = isEven ? "rgba(16, 23, 38, 0.92)" : "rgba(13, 19, 32, 0.92)";
+      ctx.fillStyle = isEven ? pal.floorEven : pal.floorOdd;
       ctx.fillRect(x, y, size, size);
 
       // Subtle slate seam and recessed acoustic inlay
-      ctx.strokeStyle = "rgba(38, 50, 76, 0.45)";
+      ctx.strokeStyle = pal.floorSeam;
       ctx.lineWidth = 1;
       ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
 
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.028)";
+      ctx.strokeStyle = pal.floorInlay;
       ctx.strokeRect(x + 5.5, y + 5.5, size - 11, size - 11);
 
+      // Marimba resonator bar inlays for "Fragile Keys" chamber platforms
+      if (pal.keyInlay) {
+        ctx.fillStyle = "rgba(251, 146, 60, 0.08)";
+        ctx.fillRect(x + 9, y + 10, size - 18, 4);
+        ctx.fillRect(x + 9, y + size - 14, size - 18, 4);
+        ctx.fillStyle = "rgba(20, 184, 166, 0.09)";
+        ctx.fillRect(x + 14, y + size * 0.5 - 1, size - 28, 2);
+      }
+
       // Subtle corner acoustic rivets
-      ctx.fillStyle = "rgba(56, 189, 248, 0.1)";
+      ctx.fillStyle = pal.rivetColor;
       ctx.fillRect(x + 4, y + 4, 2, 2);
       ctx.fillRect(x + size - 6, y + size - 6, 2, 2);
 
@@ -595,11 +696,12 @@
       }
     },
 
-    renderChamberTiles: function (grid, camera, elapsedMs, unstableTileMap, game) {
+    renderChamberTiles: function (grid, camera, elapsedMs, unstableTileMap, game, levelInfo) {
       var size = Constants.TILE_SIZE;
       var TILE_TYPES = Constants.TILE_TYPES;
       var rows = grid.length;
       var cols = rows > 0 ? grid[0].length : 0;
+      var palette = this.getChamberPalette(levelInfo);
 
       var camX = camera ? camera.x : 0;
       var camY = camera ? camera.y : 0;
@@ -618,9 +720,20 @@
           var y = row * size;
 
           if (tile === TILE_TYPES.WALL) {
-            this.renderWallTile(grid, col, row, x, y, size, elapsedMs);
+            this.renderWallTile(grid, col, row, x, y, size, elapsedMs, palette);
           } else {
-            this.renderFloorTile(grid, col, row, x, y, size, elapsedMs, unstableTileMap, game);
+            this.renderFloorTile(
+              grid,
+              col,
+              row,
+              x,
+              y,
+              size,
+              elapsedMs,
+              unstableTileMap,
+              game,
+              palette
+            );
           }
         }
       }
@@ -649,10 +762,11 @@
       }
     },
 
-    renderChamberHeader: function (levelNumber, levelName, hasGrid) {
+    renderChamberHeader: function (levelNumber, levelName, hasGrid, levelInfo) {
       var ctx = this.ctx;
       var w = Constants.CANVAS_WIDTH;
       var pad = Constants.PLAYER.CHAMBER_PADDING;
+      var palette = this.getChamberPalette(levelInfo);
       var text = "CHAMBER " + levelNumber + " · " + levelName.toUpperCase();
       var yCenter = hasGrid ? 24 : pad + 20;
 
@@ -665,14 +779,14 @@
       var pillY = yCenter - pillH * 0.5;
 
       ctx.fillStyle = "rgba(8, 12, 22, 0.78)";
-      ctx.strokeStyle = "rgba(245, 158, 11, 0.36)";
+      ctx.strokeStyle = palette.headerBorder;
       ctx.lineWidth = 1;
       ctx.fillRect(pillX, pillY, pillW, pillH);
       ctx.strokeRect(pillX + 0.5, pillY + 0.5, pillW - 1, pillH - 1);
 
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillStyle = "rgba(245, 158, 11, 0.94)";
+      ctx.fillStyle = palette.headerText;
       ctx.fillText(text, w * 0.5, yCenter + 0.5);
       ctx.restore();
     },
@@ -696,14 +810,15 @@
         var progress = typeof game.getHeatProgress === "function"
           ? game.getHeatProgress()
           : { detected: 0, total: 4 };
-        bannerText =
-          "EXIT LOCKED · DETECT ALL " +
-          progress.total +
-          " HEAT SOURCES (" +
-          progress.detected +
-          "/" +
-          progress.total +
-          ")";
+        bannerText = progress.total > 0
+          ? "EXIT LOCKED · DETECT ALL " +
+            progress.total +
+            " HEAT SOURCES (" +
+            progress.detected +
+            "/" +
+            progress.total +
+            ")"
+          : "EXIT SEALED · SENSOR NETWORKS PENDING NEXT PHASE";
         alpha = Math.min(1, game.lockedExitNoticeMs / 350);
         borderColor = "rgba(239, 68, 68, 0.72)";
         textColor = "#fca5a5";
@@ -778,7 +893,8 @@
           game.camera,
           game.elapsedMs,
           game.unstableTileMap,
-          game
+          game,
+          levelInfo
         );
       } else {
         // Chamber perimeter frame fallback when no grid is defined
@@ -816,7 +932,7 @@
       // Screen space atmosphere, vignette & chamber header plaque
       this.renderViewportAtmosphere(game.elapsedMs);
       this.renderViewportVignette();
-      this.renderChamberHeader(game.currentLevelNumber, levelName, hasGrid);
+      this.renderChamberHeader(game.currentLevelNumber, levelName, hasGrid, levelInfo);
       this.renderExitStatusBanner(game);
     },
 
@@ -1188,14 +1304,15 @@
       }
 
       var elapsedMs = game ? game.elapsedMs : 0;
-      this.clear();
-      this.renderChamberBackdrop(elapsedMs);
-
-      if (
+      var inStage = Boolean(
         game &&
         (game.state === Constants.GAME_STATES.PLAYING ||
           game.state === Constants.GAME_STATES.LEVEL_COMPLETE)
-      ) {
+      );
+      this.clear();
+      this.renderChamberBackdrop(elapsedMs, inStage ? game.currentLevel : null);
+
+      if (inStage) {
         this.renderGameReadyStage(game);
       } else {
         this.renderTitleWavesAndKeys(elapsedMs);

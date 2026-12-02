@@ -8,6 +8,7 @@
   var CHAR_TO_TILE = {
     "#": TILE_TYPES.WALL,
     ".": TILE_TYPES.FLOOR,
+    " ": TILE_TYPES.VOID,
     "U": TILE_TYPES.UNSTABLE,
     "E": TILE_TYPES.EXIT,
     "S": TILE_TYPES.START
@@ -51,11 +52,30 @@
     "####################"
   ];
 
+  // 26x14 Chamber 2 layout ("Fragile Keys") with suspended marimba-key platforms, void chasms ( ), and unstable bridges (U)
+  var LEVEL_2_LAYOUT = [
+    "##########################",
+    "#....  .....UU.....  ....#",
+    "#....UU.....##.....UU....#",
+    "#....  ....#..#....  ....#",
+    "###..###..U....U..###..###",
+    "#......#............#....#",
+    "#.S....U...##..##...U...E#",
+    "#......#...##..##...#....#",
+    "###..###..U....U..###..###",
+    "#....  ....#..#....  ....#",
+    "#....UU.....##.....UU....#",
+    "#....  .....UU.....  ....#",
+    "#..#..................#..#",
+    "##########################"
+  ];
+
   var LEVEL_MANIFEST = [
     {
       id: 1,
       name: "Resonance Chamber",
       bpm: 90,
+      theme: "resonance",
       grid: parseGrid(LEVEL_1_LAYOUT),
       heatSources: [
         { col: 2, row: 5, pitchIndex: 0 },
@@ -64,7 +84,14 @@
         { col: 10, row: 9, pitchIndex: 3 }
       ]
     },
-    { id: 2, name: "Fragile Keys", bpm: 96, grid: [], heatSources: [] },
+    {
+      id: 2,
+      name: "Fragile Keys",
+      bpm: 96,
+      theme: "fragile-keys",
+      grid: parseGrid(LEVEL_2_LAYOUT),
+      heatSources: []
+    },
     { id: 3, name: "Off-Beat Mutes", bpm: 100, grid: [], heatSources: [] },
     { id: 4, name: "Syncopated Bridges", bpm: 108, grid: [], heatSources: [] },
     { id: 5, name: "The Grand Bolometer Vault", bpm: 116, grid: [], heatSources: [] }

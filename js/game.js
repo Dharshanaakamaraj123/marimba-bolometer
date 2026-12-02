@@ -598,6 +598,9 @@
           if (this.exitUnlocked) {
             statusText = "Exit Unlocked";
             isUnlocked = true;
+          } else if (progress.total === 0) {
+            statusText = "Exit Sealed";
+            isLocked = true;
           } else {
             statusText = "Exit Locked";
             isLocked = true;
