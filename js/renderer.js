@@ -400,7 +400,134 @@
       ctx.restore();
     },
 
-    renderFloorTile: function (grid, col, row, x, y, size, elapsedMs, unstableTileMap) {
+    renderExitTile: function (x, y, size, elapsedMs, game) {
+      var ctx = this.ctx;
+      var cx = x + size * 0.5;
+      var cy = y + size * 0.5;
+      var unlocked = Boolean(game && game.exitUnlocked);
+      var flashMs = game ? game.exitUnlockFlashMs || 0 : 0;
+      var progress = game && typeof game.getHeatProgress === "function"
+        ? game.getHeatProgress()
+        : { detected: 0, total: 4 };
+
+      ctx.save();
+
+      if (unlocked) {
+        var pulse = 0.5 + 0.5 * Math.sin((elapsedMs || 0) * 0.0055);
+        var flashMax = Constants.TIMING.EXIT_UNLOCK_FLASH_MS || 2600;
+        var flashRatio = flashMs > 0 ? Math.min(1, flashMs / flashMax) : 0;
+
+        // Bright teal & amber harmonic portal aura
+        var auraRadius = size * 0.92 + pulse * 6 + flashRatio * 14;
+        var aura = ctx.createRadialGradient(cx, cy, 3, cx, cy, auraRadius);
+        aura.addColorStop(0, "rgba(254, 243, 199, 0.9)");
+        aura.addColorStop(0.32, "rgba(20, 184, 166, 0.58)");
+        aura.addColorStop(0.7, "rgba(245, 158, 11, 0.18)");
+        aura.addColorStop(1, "rgba(20, 184, 166, 0)");
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(cx, cy, auraRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Expanding shockwave ring on unlock
+        if (flashRatio > 0) {
+          ctx.strokeStyle = "rgba(94, 234, 212, " + (flashRatio * 0.85).toFixed(3) + ")";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 16 + (1 - flashRatio) * 58, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Illuminated portal frame
+        ctx.strokeStyle = "rgba(94, 234, 212, " + (0.72 + pulse * 0.25).toFixed(3) + ")";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 4, y + 4, size - 8, size - 8);
+
+        // Pulsing concentric portal rings
+        ctx.strokeStyle = "rgba(251, 191, 36, " + (0.65 + pulse * 0.3).toFixed(3) + ")";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 13 + pulse * 2.5, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Open portal core diamond
+        ctx.fillStyle = "#ecfeff";
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 7);
+        ctx.lineTo(cx + 7, cy);
+        ctx.lineTo(cx, cy + 7);
+        ctx.lineTo(cx - 7, cy);
+        ctx.closePath();
+        ctx.fill();
+
+        // Clear floating "EXIT OPEN" pill above tile
+        ctx.font = "700 9px 'Segoe UI', system-ui, sans-serif";
+        var openLabel = "EXIT OPEN";
+        var openW = ctx.measureText(openLabel).width + 10;
+        var openX = cx - openW * 0.5;
+        var openY = y - 15;
+        ctx.fillStyle = "rgba(7, 18, 24, 0.9)";
+        ctx.strokeStyle = "rgba(94, 234, 212, 0.85)";
+        ctx.lineWidth = 1;
+        ctx.fillRect(openX, openY, openW, 13);
+        ctx.strokeRect(openX + 0.5, openY + 0.5, openW - 1, 12);
+        ctx.fillStyle = "#5eead4";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(openLabel, cx, openY + 7);
+      } else {
+        // Locked exit seal
+        var noticeRatio = game && game.lockedExitNoticeMs > 0
+          ? Math.min(1, game.lockedExitNoticeMs / (Constants.TIMING.EXIT_LOCKED_NOTICE_MS || 1400))
+          : 0;
+
+        ctx.fillStyle = "rgba(30, 18, 26, 0.45)";
+        ctx.fillRect(x + 4, y + 4, size - 8, size - 8);
+
+        ctx.strokeStyle = "rgba(239, 68, 68, " + (0.42 + noticeRatio * 0.45).toFixed(3) + ")";
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(x + 5, y + 5, size - 10, size - 10);
+
+        // Sealed barrier ring
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.55)";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Padlock shackle & body
+        ctx.strokeStyle = noticeRatio > 0 ? "#fca5a5" : "#94a3b8";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(cx, cy - 2.5, 4.5, Math.PI, 0, false);
+        ctx.stroke();
+
+        ctx.fillStyle = noticeRatio > 0 ? "#ef4444" : "#64748b";
+        ctx.fillRect(cx - 6, cy - 2, 12, 9);
+
+        // Small locked progress label above tile
+        ctx.font = "700 9px 'Segoe UI', system-ui, sans-serif";
+        var lockLabel = "LOCKED " + progress.detected + "/" + progress.total;
+        var lockW = ctx.measureText(lockLabel).width + 10;
+        var lockX = cx - lockW * 0.5;
+        var lockY = y - 15;
+        ctx.fillStyle = "rgba(14, 12, 20, 0.86)";
+        ctx.strokeStyle = "rgba(239, 68, 68, " + (0.45 + noticeRatio * 0.45).toFixed(3) + ")";
+        ctx.lineWidth = 1;
+        ctx.fillRect(lockX, lockY, lockW, 13);
+        ctx.strokeRect(lockX + 0.5, lockY + 0.5, lockW - 1, 12);
+        ctx.fillStyle = noticeRatio > 0 ? "#fca5a5" : "#cbd5e1";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(lockLabel, cx, lockY + 7);
+      }
+
+      ctx.restore();
+    },
+
+    renderFloorTile: function (grid, col, row, x, y, size, elapsedMs, unstableTileMap, game) {
       var ctx = this.ctx;
       var tile = grid[row][col];
       if (tile === Constants.TILE_TYPES.UNSTABLE) {
@@ -463,10 +590,12 @@
         ctx.arc(cx, cy, 10 + padPulse * 1.5, 0, Math.PI * 2);
         ctx.strokeStyle = "rgba(245, 158, 11, 0.42)";
         ctx.stroke();
+      } else if (tile === Constants.TILE_TYPES.EXIT) {
+        this.renderExitTile(x, y, size, elapsedMs, game);
       }
     },
 
-    renderChamberTiles: function (grid, camera, elapsedMs, unstableTileMap) {
+    renderChamberTiles: function (grid, camera, elapsedMs, unstableTileMap, game) {
       var size = Constants.TILE_SIZE;
       var TILE_TYPES = Constants.TILE_TYPES;
       var rows = grid.length;
@@ -491,7 +620,7 @@
           if (tile === TILE_TYPES.WALL) {
             this.renderWallTile(grid, col, row, x, y, size, elapsedMs);
           } else {
-            this.renderFloorTile(grid, col, row, x, y, size, elapsedMs, unstableTileMap);
+            this.renderFloorTile(grid, col, row, x, y, size, elapsedMs, unstableTileMap, game);
           }
         }
       }
@@ -548,6 +677,64 @@
       ctx.restore();
     },
 
+    renderExitStatusBanner: function (game) {
+      if (!game || game.state !== Constants.GAME_STATES.PLAYING) {
+        return;
+      }
+
+      var ctx = this.ctx;
+      var w = Constants.CANVAS_WIDTH;
+      var bannerText = null;
+      var alpha = 1;
+      var borderColor = "rgba(20, 184, 166, 0.72)";
+      var textColor = "#5eead4";
+
+      if (game.exitUnlockFlashMs > 0) {
+        bannerText = "ALL 4 HEAT SOURCES DETECTED · EXIT UNLOCKED";
+        alpha = Math.min(1, game.exitUnlockFlashMs / 500);
+      } else if (game.lockedExitNoticeMs > 0) {
+        var progress = typeof game.getHeatProgress === "function"
+          ? game.getHeatProgress()
+          : { detected: 0, total: 4 };
+        bannerText =
+          "EXIT LOCKED · DETECT ALL " +
+          progress.total +
+          " HEAT SOURCES (" +
+          progress.detected +
+          "/" +
+          progress.total +
+          ")";
+        alpha = Math.min(1, game.lockedExitNoticeMs / 350);
+        borderColor = "rgba(239, 68, 68, 0.72)";
+        textColor = "#fca5a5";
+      }
+
+      if (!bannerText) {
+        return;
+      }
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = "700 12px 'Segoe UI', system-ui, sans-serif";
+      var textW = ctx.measureText(bannerText).width;
+      var boxW = textW + 32;
+      var boxH = 26;
+      var boxX = (w - boxW) * 0.5;
+      var boxY = 44;
+
+      ctx.fillStyle = "rgba(7, 11, 20, 0.9)";
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(boxX, boxY, boxW, boxH);
+      ctx.strokeRect(boxX + 0.5, boxY + 0.5, boxW - 1, boxH - 1);
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = textColor;
+      ctx.fillText(bannerText, w * 0.5, boxY + boxH * 0.5 + 0.5);
+      ctx.restore();
+    },
+
     renderViewportVignette: function () {
       var ctx = this.ctx;
       var w = Constants.CANVAS_WIDTH;
@@ -586,7 +773,13 @@
       ctx.translate(-camX, -camY);
 
       if (hasGrid) {
-        this.renderChamberTiles(levelInfo.grid, game.camera, game.elapsedMs, game.unstableTileMap);
+        this.renderChamberTiles(
+          levelInfo.grid,
+          game.camera,
+          game.elapsedMs,
+          game.unstableTileMap,
+          game
+        );
       } else {
         // Chamber perimeter frame fallback when no grid is defined
         ctx.strokeStyle = "rgba(20, 184, 166, 0.38)";
@@ -624,6 +817,7 @@
       this.renderViewportAtmosphere(game.elapsedMs);
       this.renderViewportVignette();
       this.renderChamberHeader(game.currentLevelNumber, levelName, hasGrid);
+      this.renderExitStatusBanner(game);
     },
 
     renderHeatSources: function (heatSources, elapsedMs) {
@@ -997,7 +1191,11 @@
       this.clear();
       this.renderChamberBackdrop(elapsedMs);
 
-      if (game && game.state === Constants.GAME_STATES.PLAYING) {
+      if (
+        game &&
+        (game.state === Constants.GAME_STATES.PLAYING ||
+          game.state === Constants.GAME_STATES.LEVEL_COMPLETE)
+      ) {
         this.renderGameReadyStage(game);
       } else {
         this.renderTitleWavesAndKeys(elapsedMs);

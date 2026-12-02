@@ -26,7 +26,9 @@
     TIMING: Object.freeze({
       UNSTABLE_CRUMBLE_MS: 2000,
       UNSTABLE_COLLAPSE_ANIM_MS: 450,
-      MAX_DELTA_MS: 50
+      MAX_DELTA_MS: 50,
+      EXIT_UNLOCK_FLASH_MS: 2600,
+      EXIT_LOCKED_NOTICE_MS: 1400
     }),
 
     PLAYER: Object.freeze({

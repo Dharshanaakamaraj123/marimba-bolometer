@@ -8,8 +8,17 @@
     NONE: "NONE",
     MAIN: "MAIN",
     HOW_TO_PLAY: "HOW_TO_PLAY",
-    SETTINGS: "SETTINGS"
+    SETTINGS: "SETTINGS",
+    LEVEL_COMPLETE: "LEVEL_COMPLETE",
+    LEVEL_PLACEHOLDER: "LEVEL_PLACEHOLDER"
   });
+
+  function formatDurationSec(ms) {
+    var totalSeconds = Math.max(0, Math.round((ms || 0) / 1000));
+    var minutes = Math.floor(totalSeconds / 60);
+    var seconds = totalSeconds % 60;
+    return minutes + ":" + (seconds < 10 ? "0" + seconds : String(seconds));
+  }
 
   var TUTORIAL_STEP_COUNT = 4;
 
@@ -34,6 +43,7 @@
     currentLevelNumber: 1,
     currentLevel: null,
     elapsedMs: 0,
+    chamberElapsedMs: 0,
     fallCount: 0,
     player: null,
     camera: null,
@@ -41,6 +51,11 @@
     heatSources: [],
     unstableTiles: [],
     unstableTileMap: {},
+    exitPos: null,
+    exitUnlocked: false,
+    exitUnlockFlashMs: 0,
+    lockedExitNoticeMs: 0,
+    levelCompleteStats: null,
     modules: null,
     ui: null,
 
@@ -98,6 +113,12 @@
       this.setTutorialStep(this.tutorialStepIndex + delta);
     },
 
+    startFromMenu: function () {
+      this.currentLevelNumber = 1;
+      this.fallCount = 0;
+      this.enterGameReady();
+    },
+
     enterGameReady: function () {
       if (this.modules && this.modules.Audio) {
         this.modules.Audio.unlock();
@@ -108,25 +129,29 @@
       if (document.activeElement && typeof document.activeElement.blur === "function") {
         document.activeElement.blur();
       }
-      this.currentLevel =
-        this.modules && this.modules.Levels
-          ? this.modules.Levels.getLevel(this.currentLevelNumber)
-          : null;
+      var Levels = this.modules && this.modules.Levels ? this.modules.Levels : null;
+      this.currentLevel = Levels ? Levels.getLevel(this.currentLevelNumber) : null;
+      if (
+        Levels &&
+        typeof Levels.isPlayableLevel === "function" &&
+        !Levels.isPlayableLevel(this.currentLevel)
+      ) {
+        this.currentLevelNumber = 1;
+        this.currentLevel = Levels.getLevel(1);
+      }
 
       if (this.modules && this.modules.Entities) {
         var spawn =
-          this.modules.Levels && typeof this.modules.Levels.getSpawnPosition === "function"
-            ? this.modules.Levels.getSpawnPosition(this.currentLevel)
+          Levels && typeof Levels.getSpawnPosition === "function"
+            ? Levels.getSpawnPosition(this.currentLevel)
             : { x: Constants.CANVAS_WIDTH * 0.5, y: Constants.CANVAS_HEIGHT * 0.5 };
         this.player = this.modules.Entities.createPlayer(spawn.x, spawn.y);
       }
 
       if (MarimbaGame.Camera) {
         var worldDims =
-          this.modules &&
-          this.modules.Levels &&
-          typeof this.modules.Levels.getWorldDimensions === "function"
-            ? this.modules.Levels.getWorldDimensions(this.currentLevel)
+          Levels && typeof Levels.getWorldDimensions === "function"
+            ? Levels.getWorldDimensions(this.currentLevel)
             : { width: Constants.CANVAS_WIDTH, height: Constants.CANVAS_HEIGHT };
 
         this.camera = MarimbaGame.Camera.create(
@@ -142,20 +167,26 @@
 
       this.waves = [];
       this.heatSources =
-        this.modules &&
-        this.modules.Levels &&
-        typeof this.modules.Levels.getHeatSources === "function"
-          ? this.modules.Levels.getHeatSources(this.currentLevel)
+        Levels && typeof Levels.getHeatSources === "function"
+          ? Levels.getHeatSources(this.currentLevel)
           : [];
       this.unstableTiles =
-        this.modules &&
-        this.modules.Levels &&
-        typeof this.modules.Levels.getUnstableTiles === "function"
-          ? this.modules.Levels.getUnstableTiles(this.currentLevel)
+        Levels && typeof Levels.getUnstableTiles === "function"
+          ? Levels.getUnstableTiles(this.currentLevel)
           : [];
       this.unstableTileMap = MarimbaGame.UnstableTiles
         ? MarimbaGame.UnstableTiles.buildLookupMap(this.unstableTiles)
         : {};
+      this.exitPos =
+        Levels && typeof Levels.getExitPosition === "function"
+          ? Levels.getExitPosition(this.currentLevel)
+          : null;
+
+      this.chamberElapsedMs = 0;
+      this.exitUnlocked = false;
+      this.exitUnlockFlashMs = 0;
+      this.lockedExitNoticeMs = 0;
+      this.levelCompleteStats = null;
 
       this.activeMenuPanel = MENU_PANELS.NONE;
       this.state = Constants.GAME_STATES.PLAYING;
@@ -169,6 +200,19 @@
           this.activeMenuPanel === MENU_PANELS.SETTINGS)
       ) {
         this.openMenuPanel(MENU_PANELS.MAIN);
+        return true;
+      }
+
+      if (this.state === Constants.GAME_STATES.LEVEL_COMPLETE) {
+        if (this.activeMenuPanel === MENU_PANELS.LEVEL_PLACEHOLDER) {
+          this.activeMenuPanel = MENU_PANELS.LEVEL_COMPLETE;
+          this.syncMenuOverlay();
+          if (this.ui && this.ui.btnLevelContinue && typeof this.ui.btnLevelContinue.focus === "function") {
+            this.ui.btnLevelContinue.focus();
+          }
+          return true;
+        }
+        this.showMainMenu();
         return true;
       }
 
@@ -188,12 +232,21 @@
         return;
       }
 
+      this.chamberElapsedMs += dtMs;
+      if (this.exitUnlockFlashMs > 0) {
+        this.exitUnlockFlashMs = Math.max(0, this.exitUnlockFlashMs - dtMs);
+      }
+      if (this.lockedExitNoticeMs > 0) {
+        this.lockedExitNoticeMs = Math.max(0, this.lockedExitNoticeMs - dtMs);
+      }
+
       this.updatePlayer(dtMs);
       if (this.updateUnstableTiles(dtMs)) {
         return;
       }
       this.updateCamera(dtMs);
       this.updateBolometer(dtMs);
+      this.updateExitCheck();
     },
 
     updateUnstableTiles: function (deltaMs) {
@@ -281,9 +334,115 @@
         bolometer.tickHeatSources(this.heatSources, deltaMs);
       }
 
+      if (newlyDetected) {
+        this.checkExitUnlock();
+      }
+
       if (pitchChanged || newlyDetected) {
         this.syncHud();
       }
+    },
+
+    getHeatProgress: function () {
+      var total = this.heatSources ? this.heatSources.length : 0;
+      var detected = 0;
+      for (var i = 0; i < total; i += 1) {
+        if (this.heatSources[i].detected) {
+          detected += 1;
+        }
+      }
+      return {
+        detected: detected,
+        total: total
+      };
+    },
+
+    checkExitUnlock: function () {
+      if (this.exitUnlocked) {
+        return false;
+      }
+      var progress = this.getHeatProgress();
+      if (progress.total > 0 && progress.detected >= progress.total) {
+        this.exitUnlocked = true;
+        this.exitUnlockFlashMs = Constants.TIMING.EXIT_UNLOCK_FLASH_MS || 2600;
+        this.lockedExitNoticeMs = 0;
+        if (this.modules && this.modules.Audio && typeof this.modules.Audio.playExitUnlock === "function") {
+          this.modules.Audio.playExitUnlock();
+        }
+        return true;
+      }
+      return false;
+    },
+
+    updateExitCheck: function () {
+      if (!this.player || !this.exitPos || this.state !== Constants.GAME_STATES.PLAYING) {
+        return false;
+      }
+
+      var reachRadius = Constants.TILE_SIZE * 0.45;
+      var dist = Math.hypot(this.player.x - this.exitPos.x, this.player.y - this.exitPos.y);
+      if (dist > reachRadius) {
+        return false;
+      }
+
+      if (this.exitUnlocked) {
+        this.completeCurrentLevel();
+        return true;
+      }
+
+      this.lockedExitNoticeMs = Constants.TIMING.EXIT_LOCKED_NOTICE_MS || 1400;
+      return false;
+    },
+
+    completeCurrentLevel: function () {
+      var progress = this.getHeatProgress();
+      this.levelCompleteStats = {
+        levelNumber: this.currentLevelNumber,
+        levelName: this.currentLevel ? this.currentLevel.name : "Chamber " + this.currentLevelNumber,
+        detectedCount: progress.detected,
+        totalCount: progress.total,
+        elapsedMs: this.chamberElapsedMs,
+        fallCount: this.fallCount
+      };
+
+      if (this.modules && this.modules.Input) {
+        this.modules.Input.reset();
+      }
+      if (this.modules && this.modules.Audio && typeof this.modules.Audio.playLevelComplete === "function") {
+        this.modules.Audio.playLevelComplete();
+      }
+
+      this.activeMenuPanel = MENU_PANELS.LEVEL_COMPLETE;
+      this.state = Constants.GAME_STATES.LEVEL_COMPLETE;
+      this.syncUi();
+
+      if (this.ui && this.ui.btnLevelContinue && typeof this.ui.btnLevelContinue.focus === "function") {
+        this.ui.btnLevelContinue.focus();
+      }
+    },
+
+    continueFromLevelComplete: function () {
+      var nextLevelNumber = this.currentLevelNumber + 1;
+      var Levels = this.modules && this.modules.Levels ? this.modules.Levels : null;
+      var nextLevel = Levels ? Levels.getLevel(nextLevelNumber) : null;
+
+      if (Levels && typeof Levels.isPlayableLevel === "function" && Levels.isPlayableLevel(nextLevel)) {
+        this.currentLevelNumber = nextLevelNumber;
+        this.enterGameReady();
+        return true;
+      }
+
+      this.activeMenuPanel = MENU_PANELS.LEVEL_PLACEHOLDER;
+      this.syncLevelCompletePanel();
+      this.syncMenuOverlay();
+      if (this.ui && this.ui.btnPlaceholderReplay && typeof this.ui.btnPlaceholderReplay.focus === "function") {
+        this.ui.btnPlaceholderReplay.focus();
+      }
+      return false;
+    },
+
+    replayCurrentLevel: function () {
+      this.enterGameReady();
     },
 
     updateCamera: function (deltaMs) {
@@ -381,6 +540,7 @@
 
     syncUi: function () {
       this.syncHud();
+      this.syncLevelCompletePanel();
       this.syncMenuOverlay();
       this.syncTutorialPanel();
       this.syncAudioControls();
@@ -391,19 +551,18 @@
         return;
       }
 
+      var progress = this.getHeatProgress();
+      var allDetected = progress.total > 0 && progress.detected >= progress.total;
+
       if (this.ui.hudLevel) {
         this.ui.hudLevel.textContent =
           this.currentLevelNumber + " / " + Constants.TOTAL_LEVELS;
       }
       if (this.ui.hudHeat) {
-        var totalHeat = this.heatSources ? this.heatSources.length : 0;
-        var detectedHeat = 0;
-        for (var h = 0; h < totalHeat; h += 1) {
-          if (this.heatSources[h].detected) {
-            detectedHeat += 1;
-          }
-        }
-        this.ui.hudHeat.textContent = detectedHeat + " / " + totalHeat;
+        this.ui.hudHeat.textContent = progress.detected + " / " + progress.total;
+      }
+      if (this.ui.hudHeatPill) {
+        this.ui.hudHeatPill.classList.toggle("is-complete", allDetected);
       }
       if (this.ui.hudPitch) {
         var activeIndex = this.player ? this.player.pitchIndex : 0;
@@ -422,12 +581,36 @@
         }
       }
       if (this.ui.hudBeat) {
-        this.ui.hudBeat.textContent =
-          this.state === Constants.GAME_STATES.PLAYING ? "Ready" : "Standby";
+        if (this.state === Constants.GAME_STATES.LEVEL_COMPLETE) {
+          this.ui.hudBeat.textContent = "Complete";
+        } else {
+          this.ui.hudBeat.textContent =
+            this.state === Constants.GAME_STATES.PLAYING ? "Ready" : "Standby";
+        }
       }
       if (this.ui.hudStatus) {
-        this.ui.hudStatus.textContent =
-          this.state === Constants.GAME_STATES.PLAYING ? "Chamber Ready" : "Main Menu";
+        var statusText = "Main Menu";
+        var isUnlocked = false;
+        var isLocked = false;
+        var isComplete = false;
+
+        if (this.state === Constants.GAME_STATES.PLAYING) {
+          if (this.exitUnlocked) {
+            statusText = "Exit Unlocked";
+            isUnlocked = true;
+          } else {
+            statusText = "Exit Locked";
+            isLocked = true;
+          }
+        } else if (this.state === Constants.GAME_STATES.LEVEL_COMPLETE) {
+          statusText = "Level " + this.currentLevelNumber + " Complete";
+          isComplete = true;
+        }
+
+        this.ui.hudStatus.textContent = statusText;
+        this.ui.hudStatus.classList.toggle("is-unlocked", isUnlocked);
+        this.ui.hudStatus.classList.toggle("is-locked", isLocked);
+        this.ui.hudStatus.classList.toggle("is-complete", isComplete);
       }
 
       var inGameReady = this.state === Constants.GAME_STATES.PLAYING;
@@ -439,12 +622,68 @@
       }
     },
 
+    syncLevelCompletePanel: function () {
+      if (!this.ui) {
+        return;
+      }
+
+      var stats = this.levelCompleteStats || {
+        levelNumber: this.currentLevelNumber,
+        levelName: this.currentLevel ? this.currentLevel.name : "Resonance Chamber",
+        detectedCount: this.getHeatProgress().detected,
+        totalCount: this.getHeatProgress().total,
+        elapsedMs: this.chamberElapsedMs,
+        fallCount: this.fallCount
+      };
+
+      if (this.ui.completeKicker) {
+        this.ui.completeKicker.textContent =
+          "Chamber " + stats.levelNumber + " · " + stats.levelName;
+      }
+      if (this.ui.completeTitle) {
+        this.ui.completeTitle.textContent = "LEVEL " + stats.levelNumber + " COMPLETE";
+      }
+      if (this.ui.completeHeatValue) {
+        this.ui.completeHeatValue.textContent = stats.detectedCount + " / " + stats.totalCount;
+      }
+      if (this.ui.completeTimeValue) {
+        this.ui.completeTimeValue.textContent = formatDurationSec(stats.elapsedMs);
+      }
+      if (this.ui.completeFallsValue) {
+        this.ui.completeFallsValue.textContent = String(stats.fallCount);
+      }
+
+      var nextLevelNum = stats.levelNumber + 1;
+      var Levels = this.modules && this.modules.Levels ? this.modules.Levels : null;
+      var nextLevel = Levels ? Levels.getLevel(nextLevelNum) : null;
+      var nextName = nextLevel ? nextLevel.name : "Next Chamber";
+
+      if (this.ui.placeholderKicker) {
+        this.ui.placeholderKicker.textContent = "Chamber " + nextLevelNum + " · " + nextName;
+      }
+      if (this.ui.placeholderTitle) {
+        this.ui.placeholderTitle.textContent = "CHAMBER " + nextLevelNum + " COMING SOON";
+      }
+      if (this.ui.placeholderMessage) {
+        this.ui.placeholderMessage.textContent =
+          'Chamber ' +
+          nextLevelNum +
+          ' ("' +
+          nextName +
+          '") is currently a placeholder and is not implemented yet. Your Chamber ' +
+          stats.levelNumber +
+          " progress is complete.";
+      }
+    },
+
     syncMenuOverlay: function () {
       if (!this.ui || !this.ui.overlay) {
         return;
       }
 
-      var showOverlay = this.state === Constants.GAME_STATES.TITLE;
+      var showOverlay =
+        this.state === Constants.GAME_STATES.TITLE ||
+        this.state === Constants.GAME_STATES.LEVEL_COMPLETE;
       this.ui.overlay.classList.toggle("is-hidden", !showOverlay);
 
       if (this.ui.menuMain) {
@@ -455,6 +694,13 @@
       }
       if (this.ui.menuSettings) {
         this.ui.menuSettings.hidden = this.activeMenuPanel !== MENU_PANELS.SETTINGS;
+      }
+      if (this.ui.menuLevelComplete) {
+        this.ui.menuLevelComplete.hidden = this.activeMenuPanel !== MENU_PANELS.LEVEL_COMPLETE;
+      }
+      if (this.ui.menuLevelPlaceholder) {
+        this.ui.menuLevelPlaceholder.hidden =
+          this.activeMenuPanel !== MENU_PANELS.LEVEL_PLACEHOLDER;
       }
     },
 

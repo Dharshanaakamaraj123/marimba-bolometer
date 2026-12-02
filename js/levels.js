@@ -9,6 +9,7 @@
     "#": TILE_TYPES.WALL,
     ".": TILE_TYPES.FLOOR,
     "U": TILE_TYPES.UNSTABLE,
+    "E": TILE_TYPES.EXIT,
     "S": TILE_TYPES.START
   };
 
@@ -34,14 +35,14 @@
     return grid;
   }
 
-  // 20x12 Chamber 1 layout using solid walls (#), floor (.), unstable tiles (U), and spawn (S)
+  // 20x12 Chamber 1 layout using solid walls (#), floor (.), unstable tiles (U), exit (E), and spawn (S)
   var LEVEL_1_LAYOUT = [
     "####################",
     "#..................#",
     "#..##...U..U...##..#",
     "#..##..........##..#",
     "#........##........#",
-    "#....U...S...U.....#",
+    "#....U...S...U....E#",
     "#.....#......#.....#",
     "#.....#.U..U.#.....#",
     "#..##..........##..#",
@@ -146,6 +147,29 @@
         return [];
       }
       return MarimbaGame.UnstableTiles.createFromGrid(level.grid);
+    },
+
+    getExitPosition: function (level) {
+      var size = Constants.TILE_SIZE;
+      if (level && level.grid && level.grid.length > 0) {
+        for (var row = 0; row < level.grid.length; row += 1) {
+          for (var col = 0; col < level.grid[row].length; col += 1) {
+            if (level.grid[row][col] === TILE_TYPES.EXIT) {
+              return {
+                col: col,
+                row: row,
+                x: col * size + size * 0.5,
+                y: row * size + size * 0.5
+              };
+            }
+          }
+        }
+      }
+      return null;
+    },
+
+    isPlayableLevel: function (level) {
+      return Boolean(level && Array.isArray(level.grid) && level.grid.length > 0);
     }
   };
 

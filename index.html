@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Marimba Bolometer (G0797)</title>
+  <link rel="icon" href="data:," />
   <link rel="stylesheet" href="css/styles.css" />
 
   <!-- Core Namespace & Dependency-Ordered Deferred Scripts (file:// safe) -->
@@ -25,11 +26,11 @@
       </div>
 
       <div class="hud-metrics">
-        <div class="hud-pill">
+        <div id="hud-pill-level" class="hud-pill">
           <span class="hud-label">Chamber</span>
           <span id="hud-level" class="hud-value">1 / 5</span>
         </div>
-        <div class="hud-pill">
+        <div id="hud-heat-pill" class="hud-pill">
           <span class="hud-label">Heat Sources</span>
           <span id="hud-heat" class="hud-value">0 / 0</span>
         </div>
@@ -377,6 +378,80 @@
               BACK
             </button>
           </div>
+        </section>
+
+        <!-- Level Complete Overlay Card -->
+        <section
+          id="menu-level-complete"
+          class="menu-card menu-card--complete"
+          aria-label="Chamber Complete"
+          hidden
+        >
+          <span id="complete-kicker" class="panel-kicker">Chamber 1 · Resonance Chamber</span>
+
+          <div class="complete-crest" aria-hidden="true">
+            <span class="complete-ring"></span>
+            <span class="complete-check">✓</span>
+          </div>
+
+          <h2 id="complete-title" class="panel-title complete-title">LEVEL 1 COMPLETE</h2>
+          <p class="complete-subtitle">
+            All hidden heat sources resonated and the chamber exit was unlocked.
+          </p>
+
+          <div class="complete-stats" aria-label="Chamber Summary">
+            <div class="complete-stat">
+              <span class="complete-stat-label">Heat Sources</span>
+              <span id="complete-heat-value" class="complete-stat-value">4 / 4</span>
+            </div>
+            <div class="complete-stat">
+              <span class="complete-stat-label">Time</span>
+              <span id="complete-time-value" class="complete-stat-value">0:00</span>
+            </div>
+            <div class="complete-stat">
+              <span class="complete-stat-label">Falls</span>
+              <span id="complete-falls-value" class="complete-stat-value">0</span>
+            </div>
+          </div>
+
+          <div class="complete-actions">
+            <button id="btn-level-continue" type="button" class="menu-btn menu-btn--primary">
+              CONTINUE
+            </button>
+            <div class="complete-secondary-actions">
+              <button id="btn-level-replay" type="button" class="menu-btn menu-btn--secondary">
+                REPLAY
+              </button>
+              <button id="btn-level-menu" type="button" class="menu-btn menu-btn--secondary">
+                MAIN MENU
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Level 2 Placeholder Overlay Card -->
+        <section
+          id="menu-level-placeholder"
+          class="menu-card menu-card--complete"
+          aria-label="Next Chamber Placeholder"
+          hidden
+        >
+          <span id="placeholder-kicker" class="panel-kicker">Chamber 2 · Fragile Keys</span>
+          <span class="placeholder-badge">Placeholder</span>
+          <h2 id="placeholder-title" class="panel-title complete-title">CHAMBER 2 COMING SOON</h2>
+          <p id="placeholder-message" class="complete-subtitle">
+            Chamber 2 ("Fragile Keys") is currently a placeholder and is not implemented yet.
+          </p>
+
+          <div class="complete-actions">
+            <button id="btn-placeholder-replay" type="button" class="menu-btn menu-btn--primary">
+              REPLAY CHAMBER 1
+            </button>
+            <button id="btn-placeholder-menu" type="button" class="menu-btn menu-btn--secondary">
+              MAIN MENU
+            </button>
+          </div>
+          <span class="esc-hint placeholder-esc-hint">Press ESC to return to completion summary</span>
         </section>
       </div>
     </main>

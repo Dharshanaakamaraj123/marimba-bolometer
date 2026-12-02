@@ -36,6 +36,7 @@
         canvas: document.getElementById("game-canvas"),
         hudLevel: document.getElementById("hud-level"),
         hudHeat: document.getElementById("hud-heat"),
+        hudHeatPill: document.getElementById("hud-heat-pill"),
         hudPitch: document.getElementById("hud-pitch"),
         hudPitchBars: document.querySelectorAll("[data-pitch-bar]"),
         hudBeat: document.getElementById("hud-beat"),
@@ -47,12 +48,27 @@
         menuMain: document.getElementById("menu-main"),
         menuHowTo: document.getElementById("menu-howto"),
         menuSettings: document.getElementById("menu-settings"),
+        menuLevelComplete: document.getElementById("menu-level-complete"),
+        menuLevelPlaceholder: document.getElementById("menu-level-placeholder"),
         btnPlay: document.getElementById("btn-play"),
         btnHowToPlay: document.getElementById("btn-how-to-play"),
         btnSettings: document.getElementById("btn-settings"),
         btnHowToClose: document.getElementById("btn-howto-close"),
         btnSettingsClose: document.getElementById("btn-settings-close"),
         btnSettingsMute: document.getElementById("btn-settings-mute"),
+        completeKicker: document.getElementById("complete-kicker"),
+        completeTitle: document.getElementById("complete-title"),
+        completeHeatValue: document.getElementById("complete-heat-value"),
+        completeTimeValue: document.getElementById("complete-time-value"),
+        completeFallsValue: document.getElementById("complete-falls-value"),
+        btnLevelContinue: document.getElementById("btn-level-continue"),
+        btnLevelReplay: document.getElementById("btn-level-replay"),
+        btnLevelMenu: document.getElementById("btn-level-menu"),
+        placeholderKicker: document.getElementById("placeholder-kicker"),
+        placeholderTitle: document.getElementById("placeholder-title"),
+        placeholderMessage: document.getElementById("placeholder-message"),
+        btnPlaceholderReplay: document.getElementById("btn-placeholder-replay"),
+        btnPlaceholderMenu: document.getElementById("btn-placeholder-menu"),
         settingsMuteLabel: document.getElementById("settings-mute-label"),
         settingsAudioDesc: document.getElementById("settings-audio-desc"),
         tutorialTabs: document.querySelectorAll("[data-tutorial-tab]"),
@@ -74,7 +90,7 @@
 
       if (ui.btnPlay) {
         ui.btnPlay.addEventListener("click", function () {
-          Game.enterGameReady();
+          Game.startFromMenu();
         });
       }
 
@@ -132,6 +148,38 @@
       if (ui.btnRestart) {
         ui.btnRestart.addEventListener("click", function () {
           Game.enterGameReady();
+        });
+      }
+
+      if (ui.btnLevelContinue) {
+        ui.btnLevelContinue.addEventListener("click", function () {
+          Game.continueFromLevelComplete();
+        });
+      }
+
+      if (ui.btnLevelReplay) {
+        ui.btnLevelReplay.addEventListener("click", function () {
+          Game.replayCurrentLevel();
+        });
+      }
+
+      if (ui.btnLevelMenu) {
+        ui.btnLevelMenu.addEventListener("click", function () {
+          Game.showMainMenu();
+        });
+      }
+
+      if (ui.btnPlaceholderReplay) {
+        ui.btnPlaceholderReplay.addEventListener("click", function () {
+          Game.currentLevelNumber = 1;
+          Game.enterGameReady();
+        });
+      }
+
+      if (ui.btnPlaceholderMenu) {
+        ui.btnPlaceholderMenu.addEventListener("click", function () {
+          Game.currentLevelNumber = 1;
+          Game.showMainMenu();
         });
       }
 
