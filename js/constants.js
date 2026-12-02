@@ -41,6 +41,12 @@
       SNAP_THRESHOLD: 0.05
     }),
 
+    BOLOMETER: Object.freeze({
+      STRIKE_COOLDOWN_MS: 220,
+      STRIKE_ANIM_MS: 180,
+      AIM_GUIDE_LENGTH: 84
+    }),
+
     GAME_STATES: Object.freeze({
       BOOT: "BOOT",
       TITLE: "TITLE",

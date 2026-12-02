@@ -33,9 +33,17 @@
           <span class="hud-label">Heat Sources</span>
           <span id="hud-heat" class="hud-value">0 / 0</span>
         </div>
-        <div class="hud-pill">
+        <div class="hud-pill hud-pill--pitch">
           <span class="hud-label">Mallet Pitch</span>
-          <span id="hud-pitch" class="hud-value">Low (C4)</span>
+          <div class="hud-pitch-row">
+            <span id="hud-pitch" class="hud-value">Low (C4)</span>
+            <span id="hud-pitch-bars" class="hud-pitch-bars" aria-hidden="true">
+              <span class="hud-pitch-bar is-active" data-pitch-bar="0"></span>
+              <span class="hud-pitch-bar" data-pitch-bar="1"></span>
+              <span class="hud-pitch-bar" data-pitch-bar="2"></span>
+              <span class="hud-pitch-bar" data-pitch-bar="3"></span>
+            </span>
+          </div>
         </div>
         <div class="hud-pill">
           <span class="hud-label">Dampener Beat</span>
@@ -280,7 +288,7 @@
                   <h3>Chamber Controls</h3>
                   <dl class="controls-list">
                     <div><dt>Move</dt><dd>WASD / Arrow Keys</dd></div>
-                    <div><dt>Aim Bolometer</dt><dd>Mouse Cursor</dd></div>
+                    <div><dt>Aim Bolometer</dt><dd>Mouse / I J K L</dd></div>
                     <div><dt>Select Pitch Band</dt><dd>1, 2, 3, 4</dd></div>
                     <div><dt>Cycle Pitch Down / Up</dt><dd>Q / E</dd></div>
                     <div><dt>Fire Acoustic-Thermal Wave</dt><dd>Left Click / Space</dd></div>

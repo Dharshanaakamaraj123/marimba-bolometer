@@ -293,6 +293,7 @@
       }
 
       if (game.player) {
+        this.renderPlayerAimGuide(game.player);
         this.renderPlayer(game.player);
       }
 
@@ -311,14 +312,79 @@
       );
     },
 
+    renderPlayerAimGuide: function (player) {
+      var ctx = this.ctx;
+      var bolometer = MarimbaGame.Bolometer;
+      var band = bolometer
+        ? bolometer.getPitchBand(player.pitchIndex)
+        : Constants.PITCH_BANDS[0];
+      var guideLen = Constants.BOLOMETER.AIM_GUIDE_LENGTH;
+      var aimX = player.x + Math.cos(player.aimAngle) * guideLen;
+      var aimY = player.y + Math.sin(player.aimAngle) * guideLen;
+      var strikeRatio = player.strikeAnimMs > 0
+        ? player.strikeAnimMs / Constants.BOLOMETER.STRIKE_ANIM_MS
+        : 0;
+
+      // Pitch-colored tuning ring around explorer
+      ctx.save();
+      ctx.strokeStyle = band.color;
+      ctx.globalAlpha = 0.28 + strikeRatio * 0.45;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, player.radius + 5 + strikeRatio * 4, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Dashed bolometer sightline
+      ctx.globalAlpha = 0.42 + strikeRatio * 0.35;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(
+        player.x + Math.cos(player.aimAngle) * (player.radius + 7),
+        player.y + Math.sin(player.aimAngle) * (player.radius + 7)
+      );
+      ctx.lineTo(aimX, aimY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Aim reticle with pitch-band dot
+      ctx.globalAlpha = 0.78;
+      ctx.beginPath();
+      ctx.arc(aimX, aimY, 6 + strikeRatio * 3, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = band.color;
+      ctx.beginPath();
+      ctx.arc(aimX, aimY, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle strike-ready / swing flash at mallet tip
+      if (strikeRatio > 0) {
+        var tipX = player.x + Math.cos(player.aimAngle) * 24;
+        var tipY = player.y + Math.sin(player.aimAngle) * 24;
+        ctx.globalAlpha = strikeRatio * 0.65;
+        ctx.beginPath();
+        ctx.arc(tipX, tipY, 8 + (1 - strikeRatio) * 10, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    },
+
     renderPlayer: function (player) {
       var ctx = this.ctx;
+      var bolometer = MarimbaGame.Bolometer;
+      var band = bolometer
+        ? bolometer.getPitchBand(player.pitchIndex)
+        : Constants.PITCH_BANDS[0];
       var stride = player.isMoving ? Math.sin(player.walkTime) : 0;
       var bobY = player.isMoving
         ? -Math.abs(Math.sin(player.walkTime)) * 2.6
         : Math.sin(player.idleTime) * 1.4;
       var breathScale = player.isMoving ? 1 : 1 + Math.sin(player.idleTime) * 0.03;
       var lanternRadius = player.isMoving ? 74 : 68 + Math.sin(player.idleTime) * 4;
+      var strikeRatio = player.strikeAnimMs > 0
+        ? player.strikeAnimMs / Constants.BOLOMETER.STRIKE_ANIM_MS
+        : 0;
 
       // Personal chamber lantern glow
       var glow = ctx.createRadialGradient(
@@ -343,6 +409,7 @@
       ctx.ellipse(player.x, player.y + 10, 14, 7, 0, 0, Math.PI * 2);
       ctx.fill();
 
+      // Explorer body rotated to movement facing direction
       ctx.save();
       ctx.translate(player.x, player.y + bobY);
       ctx.rotate(player.facingAngle);
@@ -365,24 +432,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // Carried marimba mallet on right side with walking swing
-      var malletSwing = player.isMoving ? -stride * 0.28 : Math.sin(player.idleTime) * 0.05;
-      ctx.save();
-      ctx.translate(3, 11);
-      ctx.rotate(malletSwing);
-      ctx.strokeStyle = "#cbd5e1";
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(13, 0);
-      ctx.stroke();
-
-      ctx.fillStyle = "#f59e0b";
-      ctx.beginPath();
-      ctx.arc(14.5, 0, 3.6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
       // Explorer cloak / shoulders
       ctx.fillStyle = "#17253d";
       ctx.strokeStyle = "#38bdf8";
@@ -392,7 +441,7 @@
       ctx.fill();
       ctx.stroke();
 
-      // Hood & directional visor pointing along +X (facingAngle)
+      // Hood
       ctx.fillStyle = "#0f172a";
       ctx.strokeStyle = "#94a3b8";
       ctx.lineWidth = 1.2;
@@ -400,19 +449,45 @@
       ctx.arc(1, 0, 8.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
 
-      // Glowing directional visor / bolometer lens
-      ctx.fillStyle = player.isMoving ? "#fbbf24" : "#14b8a6";
+      // Aim-aligned mallet & bolometer visor assembly (rotates to player.aimAngle)
+      ctx.save();
+      ctx.translate(player.x, player.y + bobY);
+      ctx.rotate(player.aimAngle);
+      ctx.scale(breathScale, breathScale);
+
+      var malletSwing = (player.isMoving ? -stride * 0.18 : Math.sin(player.idleTime) * 0.04)
+        - Math.sin(strikeRatio * Math.PI) * 0.55;
+      ctx.save();
+      ctx.translate(3, 10);
+      ctx.rotate(malletSwing);
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(15, 0);
+      ctx.stroke();
+
+      // Pitch-band colored mallet head
+      ctx.fillStyle = band.color;
+      ctx.beginPath();
+      ctx.arc(16.5, 0, 4.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Glowing directional visor pointing along aimAngle
+      ctx.fillStyle = band.color;
       ctx.beginPath();
       ctx.arc(7.5, 0, 3.2, -Math.PI * 0.5, Math.PI * 0.5);
       ctx.fill();
 
-      // Subtle forward direction chevron
-      ctx.strokeStyle = "rgba(251, 191, 36, 0.7)";
-      ctx.lineWidth = 1.5;
+      // Aim direction chevron
+      ctx.strokeStyle = band.color;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(13, -4);
-      ctx.lineTo(18, 0);
+      ctx.lineTo(19, 0);
       ctx.lineTo(13, 4);
       ctx.stroke();
 

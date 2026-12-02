@@ -37,6 +37,7 @@
         hudLevel: document.getElementById("hud-level"),
         hudHeat: document.getElementById("hud-heat"),
         hudPitch: document.getElementById("hud-pitch"),
+        hudPitchBars: document.querySelectorAll("[data-pitch-bar]"),
         hudBeat: document.getElementById("hud-beat"),
         hudStatus: document.getElementById("hud-status"),
         btnMenu: document.getElementById("btn-menu"),

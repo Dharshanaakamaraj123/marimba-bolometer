@@ -22,7 +22,12 @@
         facingAngle: 0,
         facingDirection: "right",
         aimAngle: 0,
+        aimDirection: "right",
         pitchIndex: 0,
+        strikeCooldownMs: 0,
+        strikeAnimMs: 0,
+        strikeCount: 0,
+        lastStrike: null,
         isMoving: false,
         animState: "idle",
         walkTime: 0,
@@ -312,7 +317,131 @@
     }
   };
 
+  function resolveDirectionLabel(dx, dy) {
+    var angle = Math.atan2(dy, dx);
+    var deg = (angle * 180) / Math.PI;
+    if (deg >= -22.5 && deg < 22.5) return "right";
+    if (deg >= 22.5 && deg < 67.5) return "down-right";
+    if (deg >= 67.5 && deg < 112.5) return "down";
+    if (deg >= 112.5 && deg < 157.5) return "down-left";
+    if (deg >= -67.5 && deg < -22.5) return "up-right";
+    if (deg >= -112.5 && deg < -67.5) return "up";
+    if (deg >= -157.5 && deg < -112.5) return "up-left";
+    return "left";
+  }
+
+  var BolometerModule = {
+    getPitchBandCount: function () {
+      return Constants.PITCH_BANDS.length;
+    },
+
+    getPitchBand: function (pitchIndex) {
+      var count = Constants.PITCH_BANDS.length;
+      var normalized = ((Number(pitchIndex) || 0) % count + count) % count;
+      return Constants.PITCH_BANDS[normalized];
+    },
+
+    setPitchBand: function (player, pitchIndex) {
+      if (!player) {
+        return false;
+      }
+      var count = Constants.PITCH_BANDS.length;
+      var nextIndex = ((Number(pitchIndex) || 0) % count + count) % count;
+      var changed = player.pitchIndex !== nextIndex;
+      player.pitchIndex = nextIndex;
+      return changed;
+    },
+
+    cyclePitchBand: function (player, delta) {
+      if (!player) {
+        return false;
+      }
+      return this.setPitchBand(player, player.pitchIndex + (Number(delta) || 0));
+    },
+
+    updateAim: function (player, inputState, keyboardAimVector, camera) {
+      if (!player) {
+        return;
+      }
+
+      var kbX = keyboardAimVector ? keyboardAimVector.x : 0;
+      var kbY = keyboardAimVector ? keyboardAimVector.y : 0;
+
+      if (kbX !== 0 || kbY !== 0) {
+        player.aimAngle = Math.atan2(kbY, kbX);
+        player.aimDirection = resolveDirectionLabel(kbX, kbY);
+        return;
+      }
+
+      if (
+        inputState &&
+        inputState.aimMode === "mouse" &&
+        inputState.pointer &&
+        inputState.pointer.hasMoved
+      ) {
+        var camX = camera ? Math.round(camera.x) : 0;
+        var camY = camera ? Math.round(camera.y) : 0;
+        var worldMouseX = inputState.pointer.x + camX;
+        var worldMouseY = inputState.pointer.y + camY;
+        var dx = worldMouseX - player.x;
+        var dy = worldMouseY - player.y;
+
+        if (dx * dx + dy * dy > 1e-6) {
+          player.aimAngle = Math.atan2(dy, dx);
+          player.aimDirection = resolveDirectionLabel(dx, dy);
+        }
+        return;
+      }
+
+      if (player.isMoving) {
+        player.aimAngle = player.facingAngle;
+        player.aimDirection = resolveDirectionLabel(
+          Math.cos(player.aimAngle),
+          Math.sin(player.aimAngle)
+        );
+      }
+    },
+
+    tickTimers: function (player, deltaMs) {
+      if (!player) {
+        return;
+      }
+      var dt = Math.max(0, deltaMs || 0);
+      if (player.strikeCooldownMs > 0) {
+        player.strikeCooldownMs = Math.max(0, player.strikeCooldownMs - dt);
+      }
+      if (player.strikeAnimMs > 0) {
+        player.strikeAnimMs = Math.max(0, player.strikeAnimMs - dt);
+      }
+    },
+
+    canFire: function (player) {
+      return Boolean(player && player.strikeCooldownMs <= 0);
+    },
+
+    triggerStrike: function (player, elapsedMs) {
+      if (!this.canFire(player)) {
+        return null;
+      }
+
+      var band = this.getPitchBand(player.pitchIndex);
+      player.strikeCooldownMs = Constants.BOLOMETER.STRIKE_COOLDOWN_MS;
+      player.strikeAnimMs = Constants.BOLOMETER.STRIKE_ANIM_MS;
+      player.strikeCount += 1;
+      player.lastStrike = {
+        x: player.x,
+        y: player.y,
+        angle: player.aimAngle,
+        pitchIndex: band.id,
+        pitchLabel: band.label,
+        timestampMs: elapsedMs || 0
+      };
+      return player.lastStrike;
+    }
+  };
+
   MarimbaGame.Entities = EntitiesModule;
   MarimbaGame.Collision = CollisionModule;
   MarimbaGame.Camera = CameraModule;
+  MarimbaGame.Bolometer = BolometerModule;
 })(window);

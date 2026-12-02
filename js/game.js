@@ -66,6 +66,9 @@
       if (this.modules && this.modules.Input) {
         this.modules.Input.reset();
       }
+      if (document.activeElement && typeof document.activeElement.blur === "function") {
+        document.activeElement.blur();
+      }
       this.syncUi();
     },
 
@@ -96,6 +99,9 @@
       }
       if (this.modules && this.modules.Input) {
         this.modules.Input.reset();
+      }
+      if (document.activeElement && typeof document.activeElement.blur === "function") {
+        document.activeElement.blur();
       }
       this.currentLevel =
         this.modules && this.modules.Levels
@@ -162,6 +168,43 @@
 
       this.updatePlayer(dtMs);
       this.updateCamera(dtMs);
+      this.updateBolometer(dtMs);
+    },
+
+    updateBolometer: function (deltaMs) {
+      var bolometer = MarimbaGame.Bolometer;
+      var input = this.modules && this.modules.Input ? this.modules.Input : null;
+      if (!bolometer || !this.player) {
+        return;
+      }
+
+      bolometer.tickTimers(this.player, deltaMs);
+
+      var actions = input && typeof input.consumeActions === "function"
+        ? input.consumeActions()
+        : { pitchIndex: null, pitchDelta: 0, fire: false };
+
+      var pitchChanged = false;
+      if (actions.pitchIndex !== null) {
+        pitchChanged = bolometer.setPitchBand(this.player, actions.pitchIndex);
+      } else if (actions.pitchDelta !== 0) {
+        pitchChanged = bolometer.cyclePitchBand(this.player, actions.pitchDelta);
+      }
+
+      var inputState = input ? input.getState() : null;
+      var kbAim = input && typeof input.getKeyboardAimVector === "function"
+        ? input.getKeyboardAimVector()
+        : { x: 0, y: 0 };
+
+      bolometer.updateAim(this.player, inputState, kbAim, this.camera);
+
+      if (actions.fire) {
+        bolometer.triggerStrike(this.player, this.elapsedMs);
+      }
+
+      if (pitchChanged) {
+        this.syncHud();
+      }
     },
 
     updateCamera: function (deltaMs) {
@@ -276,8 +319,20 @@
         this.ui.hudHeat.textContent = "0 / 0";
       }
       if (this.ui.hudPitch) {
-        var defaultPitch = Constants.PITCH_BANDS[0];
-        this.ui.hudPitch.textContent = defaultPitch.label + " (" + defaultPitch.note + ")";
+        var activeIndex = this.player ? this.player.pitchIndex : 0;
+        var activePitch = MarimbaGame.Bolometer
+          ? MarimbaGame.Bolometer.getPitchBand(activeIndex)
+          : Constants.PITCH_BANDS[0];
+        this.ui.hudPitch.textContent = activePitch.label + " (" + activePitch.note + ")";
+        this.ui.hudPitch.style.color = activePitch.color;
+      }
+      if (this.ui.hudPitchBars) {
+        var currentPitchId = this.player ? this.player.pitchIndex : 0;
+        for (var p = 0; p < this.ui.hudPitchBars.length; p += 1) {
+          var bar = this.ui.hudPitchBars[p];
+          var barId = Number(bar.getAttribute("data-pitch-bar"));
+          bar.classList.toggle("is-active", barId === currentPitchId);
+        }
       }
       if (this.ui.hudBeat) {
         this.ui.hudBeat.textContent =
