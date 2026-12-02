@@ -91,6 +91,26 @@
     "#############################"
   ];
 
+  // 28x16 Chamber 4 layout ("Syncopated Bridges") with separated platforms, void chasms ( ), and narrow bridge routes
+  var LEVEL_4_LAYOUT = [
+    "############################",
+    "# .....    ......   ...... #",
+    "# ..... ......... .........#",
+    "# ..... .  ..#...   ...... #",
+    "#  .    .   .         .    #",
+    "#.....  ..... .....   .....#",
+    "#.....     .#....#    #....#",
+    "#.S.....................E..#",
+    "#.....     .#....#  . #....#",
+    "#.....     ......   . .....#",
+    "#  .         .      .   .  #",
+    "# .....   .......   ...... #",
+    "# ..... ...#....# .........#",
+    "# ..... ..          ...... #",
+    "#                          #",
+    "############################"
+  ];
+
   var LEVEL_MANIFEST = [
     {
       id: 1,
@@ -158,7 +178,17 @@
         }
       ]
     },
-    { id: 4, name: "Syncopated Bridges", bpm: 108, grid: [], heatSources: [] },
+    {
+      id: 4,
+      name: "Syncopated Bridges",
+      bpm: 108,
+      theme: "syncopated-bridges",
+      grid: parseGrid(LEVEL_4_LAYOUT),
+      heatSources: [],
+      sensors: [],
+      dampeners: [],
+      hazards: []
+    },
     { id: 5, name: "The Grand Bolometer Vault", bpm: 116, grid: [], heatSources: [] }
   ];
 

@@ -47,6 +47,32 @@
     },
 
     getChamberPalette: function (levelInfo) {
+      if (levelInfo && levelInfo.theme === "syncopated-bridges") {
+        return {
+          backdropCenter: "#101a38",
+          backdropMid: "#080e20",
+          backdropEdge: "#03050c",
+          wallBase: "#060914",
+          wallFace: "#182442",
+          wallCap: "#22335c",
+          wallCatch: "rgba(251, 191, 36, 0.42)",
+          wallTrim: "rgba(56, 189, 248, 0.36)",
+          sconceGlow: "rgba(245, 158, 11, ",
+          sconceCore: "rgba(253, 224, 71, ",
+          floorEven: "rgba(18, 28, 52, 0.94)",
+          floorOdd: "rgba(14, 22, 42, 0.94)",
+          floorSeam: "rgba(66, 94, 148, 0.44)",
+          floorInlay: "rgba(251, 191, 36, 0.05)",
+          rivetColor: "rgba(56, 189, 248, 0.2)",
+          voidRing: "rgba(56, 189, 248, ",
+          headerBorder: "rgba(251, 191, 36, 0.48)",
+          headerText: "rgba(253, 224, 71, 0.96)",
+          keyInlay: false,
+          mazeInlay: false,
+          bridgeInlay: true
+        };
+      }
+
       if (levelInfo && levelInfo.theme === "offbeat-maze") {
         return {
           backdropCenter: "#0d1f26",
@@ -324,10 +350,12 @@
       }
     },
 
-    renderVoidTile: function (grid, col, row, x, y, size, elapsedMs) {
+    renderVoidTile: function (grid, col, row, x, y, size, elapsedMs, palette) {
       var ctx = this.ctx;
       var cx = x + size * 0.5;
       var cy = y + size * 0.5;
+      var pal = palette || this.getChamberPalette(null);
+      var voidRingColor = pal.voidRing || "rgba(20, 184, 166, ";
 
       // Deep acoustic resonator chasm
       ctx.fillStyle = "#030408";
@@ -341,7 +369,7 @@
 
       // Faint cylindrical resonator tube mouth deep below
       var tubePulse = 0.5 + 0.5 * Math.sin((elapsedMs || 0) * 0.0018 + col * 0.6 + row);
-      ctx.strokeStyle = "rgba(20, 184, 166, " + (0.08 + tubePulse * 0.06).toFixed(3) + ")";
+      ctx.strokeStyle = voidRingColor + (0.08 + tubePulse * 0.06).toFixed(3) + ")";
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.arc(cx, cy, 13, 0, Math.PI * 2);
@@ -643,7 +671,7 @@
       var pal = palette || this.getChamberPalette(null);
       var tile = grid[row][col];
       if (tile === Constants.TILE_TYPES.VOID) {
-        this.renderVoidTile(grid, col, row, x, y, size, elapsedMs);
+        this.renderVoidTile(grid, col, row, x, y, size, elapsedMs, pal);
         return;
       }
       if (tile === Constants.TILE_TYPES.UNSTABLE) {
@@ -681,6 +709,36 @@
         ctx.fillRect(x + 12, y + size * 0.5 - 1, size - 24, 2);
         ctx.fillStyle = "rgba(245, 158, 11, 0.11)";
         ctx.fillRect(x + size * 0.5 - 2, y + size * 0.5 - 2, 4, 4);
+      }
+
+      // Suspended bridge rails & planks for Chamber 4 ("Syncopated Bridges")
+      if (pal.bridgeInlay) {
+        var VOID_T = Constants.TILE_TYPES.VOID;
+        var voidTop = row > 0 && grid[row - 1][col] === VOID_T;
+        var voidBot = row < grid.length - 1 && grid[row + 1][col] === VOID_T;
+        var voidLeft = col > 0 && grid[row][col - 1] === VOID_T;
+        var voidRight = col < grid[row].length - 1 && grid[row][col + 1] === VOID_T;
+
+        if ((voidTop && voidBot) || (voidLeft && voidRight)) {
+          // Narrow bridge plank texture
+          ctx.fillStyle = "rgba(251, 191, 36, 0.12)";
+          if (voidTop && voidBot) {
+            for (var bx = 8; bx < size - 8; bx += 10) {
+              ctx.fillRect(x + bx, y + 6, 4, size - 12);
+            }
+          } else {
+            for (var by = 8; by < size - 8; by += 10) {
+              ctx.fillRect(x + 6, y + by, size - 12, 4);
+            }
+          }
+        }
+
+        // Guard rails along any void-facing edge
+        ctx.fillStyle = "rgba(56, 189, 248, 0.34)";
+        if (voidTop) ctx.fillRect(x, y, size, 2);
+        if (voidBot) ctx.fillRect(x, y + size - 2, size, 2);
+        if (voidLeft) ctx.fillRect(x, y, 2, size);
+        if (voidRight) ctx.fillRect(x + size - 2, y, 2, size);
       }
 
       // Subtle corner acoustic rivets
