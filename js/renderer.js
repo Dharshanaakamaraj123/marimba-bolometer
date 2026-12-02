@@ -47,6 +47,33 @@
     },
 
     getChamberPalette: function (levelInfo) {
+      if (levelInfo && levelInfo.theme === "grand-vault") {
+        return {
+          backdropCenter: "#24111d",
+          backdropMid: "#120a14",
+          backdropEdge: "#060409",
+          wallBase: "#0a070d",
+          wallFace: "#2b1724",
+          wallCap: "#3c2132",
+          wallCatch: "rgba(251, 191, 36, 0.48)",
+          wallTrim: "rgba(244, 63, 94, 0.36)",
+          sconceGlow: "rgba(251, 191, 36, ",
+          sconceCore: "rgba(254, 240, 138, ",
+          floorEven: "rgba(26, 16, 26, 0.95)",
+          floorOdd: "rgba(21, 13, 21, 0.95)",
+          floorSeam: "rgba(138, 92, 62, 0.45)",
+          floorInlay: "rgba(251, 191, 36, 0.065)",
+          rivetColor: "rgba(251, 191, 36, 0.28)",
+          voidRing: "rgba(251, 191, 36, ",
+          headerBorder: "rgba(251, 191, 36, 0.56)",
+          headerText: "rgba(253, 224, 71, 0.98)",
+          keyInlay: false,
+          mazeInlay: false,
+          bridgeInlay: false,
+          vaultInlay: true
+        };
+      }
+
       if (levelInfo && levelInfo.theme === "syncopated-bridges") {
         return {
           backdropCenter: "#101a38",
@@ -739,6 +766,33 @@
         if (voidBot) ctx.fillRect(x, y + size - 2, size, 2);
         if (voidLeft) ctx.fillRect(x, y, 2, size);
         if (voidRight) ctx.fillRect(x + size - 2, y, 2, size);
+      }
+
+      // Royal bronze & gilded acoustic vault filigree for Chamber 5 ("The Grand Bolometer Vault")
+      if (pal.vaultInlay) {
+        var V_TYPE = Constants.TILE_TYPES.VOID;
+        var vTop = row > 0 && grid[row - 1][col] === V_TYPE;
+        var vBot = row < grid.length - 1 && grid[row + 1][col] === V_TYPE;
+        var vLeft = col > 0 && grid[row][col - 1] === V_TYPE;
+        var vRight = col < grid[row].length - 1 && grid[row][col + 1] === V_TYPE;
+
+        var half = size * 0.5;
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.095)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x + half, y + 10);
+        ctx.lineTo(x + size - 10, y + half);
+        ctx.lineTo(x + half, y + size - 10);
+        ctx.lineTo(x + 10, y + half);
+        ctx.closePath();
+        ctx.stroke();
+
+        // Gilded chasm rails on exposed vault bridges & sanctuary edges
+        ctx.fillStyle = "rgba(251, 191, 36, 0.34)";
+        if (vTop) ctx.fillRect(x, y, size, 2);
+        if (vBot) ctx.fillRect(x, y + size - 2, size, 2);
+        if (vLeft) ctx.fillRect(x, y, 2, size);
+        if (vRight) ctx.fillRect(x + size - 2, y, 2, size);
       }
 
       // Subtle corner acoustic rivets
