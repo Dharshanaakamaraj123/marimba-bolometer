@@ -292,6 +292,14 @@
         }
       }
 
+      if (game.heatSources && game.heatSources.length > 0) {
+        this.renderHeatSources(game.heatSources, game.elapsedMs);
+      }
+
+      if (game.waves && game.waves.length > 0) {
+        this.renderBolometerWaves(game.waves);
+      }
+
       if (game.player) {
         this.renderPlayerAimGuide(game.player);
         this.renderPlayer(game.player);
@@ -310,6 +318,186 @@
         w * 0.5,
         hasGrid ? 29 : pad + 24
       );
+    },
+
+    renderHeatSources: function (heatSources, elapsedMs) {
+      var ctx = this.ctx;
+      var bolometer = MarimbaGame.Bolometer;
+
+      for (var i = 0; i < heatSources.length; i += 1) {
+        var src = heatSources[i];
+
+        // Keep undetected sources completely hidden unless hinted or detected
+        if (!src.detected && src.hintTimerMs <= 0) {
+          continue;
+        }
+
+        var band = bolometer
+          ? bolometer.getPitchBand(src.pitchIndex)
+          : Constants.PITCH_BANDS[0];
+
+        if (src.detected) {
+          // Strong, clear thermal beacon for correct-pitch detection
+          var pulse = 0.5 + 0.5 * Math.sin((elapsedMs || 0) * 0.005 + i * 1.1);
+          var flashRatio = src.detectFlashMs > 0
+            ? src.detectFlashMs / Constants.BOLOMETER.DETECT_FLASH_MS
+            : 0;
+          var auraRadius = 32 + pulse * 6 + flashRatio * 12;
+
+          var aura = ctx.createRadialGradient(src.x, src.y, 2, src.x, src.y, auraRadius);
+          aura.addColorStop(0, "rgba(255, 245, 225, 0.92)");
+          aura.addColorStop(0.28, band.color);
+          aura.addColorStop(0.65, "rgba(245, 158, 11, 0.22)");
+          aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+          ctx.save();
+          ctx.fillStyle = aura;
+          ctx.beginPath();
+          ctx.arc(src.x, src.y, auraRadius, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Crisp resonant ring & diamond core
+          ctx.strokeStyle = band.color;
+          ctx.lineWidth = 2;
+          ctx.globalAlpha = 0.72 + pulse * 0.24;
+          ctx.beginPath();
+          ctx.arc(src.x, src.y, src.radius + 3 + pulse * 2, 0, Math.PI * 2);
+          ctx.stroke();
+
+          if (flashRatio > 0) {
+            ctx.globalAlpha = flashRatio * 0.7;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(src.x, src.y, src.radius + 8 + (1 - flashRatio) * 34, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = "#fff7ed";
+          ctx.globalAlpha = 0.95;
+          ctx.beginPath();
+          ctx.arc(src.x, src.y, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (src.hintTimerMs > 0) {
+          // Subtle, low-alpha thermal clue on incorrect pitch without revealing pitch/core
+          var hintRatio = src.hintTimerMs / Constants.BOLOMETER.HINT_DURATION_MS;
+          var outerRipple = 12 + (1 - hintRatio) * 22;
+          var innerRipple = 6 + (1 - hintRatio) * 14;
+
+          ctx.save();
+          var haze = ctx.createRadialGradient(src.x, src.y, 1, src.x, src.y, 28);
+          haze.addColorStop(0, "rgba(251, 146, 60, " + (hintRatio * 0.34).toFixed(3) + ")");
+          haze.addColorStop(0.55, "rgba(251, 191, 36, " + (hintRatio * 0.14).toFixed(3) + ")");
+          haze.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = haze;
+          ctx.beginPath();
+          ctx.arc(src.x, src.y, 28, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = "rgba(251, 191, 36, " + (hintRatio * 0.52).toFixed(3) + ")";
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.arc(src.x, src.y, outerRipple, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = "rgba(253, 224, 171, " + (hintRatio * 0.36).toFixed(3) + ")";
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.arc(src.x, src.y, innerRipple, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+      }
+    },
+
+    renderBolometerWaves: function (waves) {
+      var ctx = this.ctx;
+      var bolometer = MarimbaGame.Bolometer;
+
+      for (var i = 0; i < waves.length; i += 1) {
+        var wave = waves[i];
+        var band = bolometer
+          ? bolometer.getPitchBand(wave.pitchIndex)
+          : Constants.PITCH_BANDS[0];
+        var rangeDenominator = wave.effectiveMaxRange || wave.maxRange;
+        var progress = Math.min(1, wave.radius / rangeDenominator);
+        var alpha = Math.max(0, 1 - progress);
+
+        if (!wave.rayLimits || wave.rayLimits.length === 0) {
+          continue;
+        }
+
+        ctx.save();
+        // Translucent acoustic-thermal sweep fill clipped by wall rays
+        ctx.beginPath();
+        ctx.moveTo(wave.originX, wave.originY);
+        for (var r = 0; r < wave.rayLimits.length; r += 1) {
+          var ray = wave.rayLimits[r];
+          var d = Math.min(wave.radius, ray.maxDist);
+          ctx.lineTo(
+            wave.originX + Math.cos(ray.angle) * d,
+            wave.originY + Math.sin(ray.angle) * d
+          );
+        }
+        ctx.closePath();
+        ctx.fillStyle = band.color;
+        ctx.globalAlpha = alpha * 0.12;
+        ctx.fill();
+
+        // Outer wavefront arc segments (broken cleanly where walls obstruct)
+        ctx.strokeStyle = band.color;
+        ctx.lineWidth = 2.4;
+        ctx.globalAlpha = alpha * 0.85;
+        ctx.beginPath();
+        var drawing = false;
+        for (var s = 0; s < wave.rayLimits.length; s += 1) {
+          var segRay = wave.rayLimits[s];
+          if (wave.radius <= segRay.maxDist + 2) {
+            var dist = Math.min(wave.radius, segRay.maxDist);
+            var px = wave.originX + Math.cos(segRay.angle) * dist;
+            var py = wave.originY + Math.sin(segRay.angle) * dist;
+            if (!drawing) {
+              ctx.moveTo(px, py);
+              drawing = true;
+            } else {
+              ctx.lineTo(px, py);
+            }
+          } else {
+            drawing = false;
+          }
+        }
+        ctx.stroke();
+
+        // Trailing harmonic arc
+        var innerRadius = Math.max(0, wave.radius - 16);
+        if (innerRadius > 8) {
+          ctx.lineWidth = 1.2;
+          ctx.globalAlpha = alpha * 0.4;
+          ctx.beginPath();
+          var innerDraw = false;
+          for (var j = 0; j < wave.rayLimits.length; j += 1) {
+            var inRay = wave.rayLimits[j];
+            if (innerRadius <= inRay.maxDist + 2) {
+              var inDist = Math.min(innerRadius, inRay.maxDist);
+              var ix = wave.originX + Math.cos(inRay.angle) * inDist;
+              var iy = wave.originY + Math.sin(inRay.angle) * inDist;
+              if (!innerDraw) {
+                ctx.moveTo(ix, iy);
+                innerDraw = true;
+              } else {
+                ctx.lineTo(ix, iy);
+              }
+            } else {
+              innerDraw = false;
+            }
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
     },
 
     renderPlayerAimGuide: function (player) {

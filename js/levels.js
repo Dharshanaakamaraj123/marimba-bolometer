@@ -50,11 +50,22 @@
   ];
 
   var LEVEL_MANIFEST = [
-    { id: 1, name: "Resonance Chamber", bpm: 90, grid: parseGrid(LEVEL_1_LAYOUT) },
-    { id: 2, name: "Fragile Keys", bpm: 96, grid: [] },
-    { id: 3, name: "Off-Beat Mutes", bpm: 100, grid: [] },
-    { id: 4, name: "Syncopated Bridges", bpm: 108, grid: [] },
-    { id: 5, name: "The Grand Bolometer Vault", bpm: 116, grid: [] }
+    {
+      id: 1,
+      name: "Resonance Chamber",
+      bpm: 90,
+      grid: parseGrid(LEVEL_1_LAYOUT),
+      heatSources: [
+        { col: 2, row: 5, pitchIndex: 0 },
+        { col: 15, row: 5, pitchIndex: 1 },
+        { col: 10, row: 1, pitchIndex: 2 },
+        { col: 10, row: 9, pitchIndex: 3 }
+      ]
+    },
+    { id: 2, name: "Fragile Keys", bpm: 96, grid: [], heatSources: [] },
+    { id: 3, name: "Off-Beat Mutes", bpm: 100, grid: [], heatSources: [] },
+    { id: 4, name: "Syncopated Bridges", bpm: 108, grid: [], heatSources: [] },
+    { id: 5, name: "The Grand Bolometer Vault", bpm: 116, grid: [], heatSources: [] }
   ];
 
   var LevelsModule = {
@@ -111,6 +122,22 @@
         width: Constants.CANVAS_WIDTH,
         height: Constants.CANVAS_HEIGHT
       };
+    },
+
+    getHeatSources: function (level) {
+      if (!level || !level.heatSources || level.heatSources.length === 0) {
+        return [];
+      }
+
+      var Entities = MarimbaGame.Entities;
+      var list = [];
+      for (var i = 0; i < level.heatSources.length; i += 1) {
+        var def = level.heatSources[i];
+        list.push(
+          Entities.createHeatSource(def.col, def.row, def.pitchIndex, i)
+        );
+      }
+      return list;
     }
   };
 

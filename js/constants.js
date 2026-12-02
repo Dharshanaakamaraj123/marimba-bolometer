@@ -44,7 +44,14 @@
     BOLOMETER: Object.freeze({
       STRIKE_COOLDOWN_MS: 220,
       STRIKE_ANIM_MS: 180,
-      AIM_GUIDE_LENGTH: 84
+      AIM_GUIDE_LENGTH: 84,
+      WAVE_SPEED_PX_PER_SEC: 460,
+      WAVE_MAX_RANGE: 340,
+      WAVE_CONE_HALF_ANGLE: Math.PI / 7,
+      WAVE_ARC_SAMPLES: 25,
+      HEAT_SOURCE_RADIUS: 14,
+      HINT_DURATION_MS: 950,
+      DETECT_FLASH_MS: 1200
     }),
 
     GAME_STATES: Object.freeze({

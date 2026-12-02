@@ -36,6 +36,8 @@
     elapsedMs: 0,
     player: null,
     camera: null,
+    waves: [],
+    heatSources: [],
     modules: null,
     ui: null,
 
@@ -135,6 +137,14 @@
         }
       }
 
+      this.waves = [];
+      this.heatSources =
+        this.modules &&
+        this.modules.Levels &&
+        typeof this.modules.Levels.getHeatSources === "function"
+          ? this.modules.Levels.getHeatSources(this.currentLevel)
+          : [];
+
       this.activeMenuPanel = MENU_PANELS.NONE;
       this.state = Constants.GAME_STATES.PLAYING;
       this.syncUi();
@@ -199,10 +209,26 @@
       bolometer.updateAim(this.player, inputState, kbAim, this.camera);
 
       if (actions.fire) {
-        bolometer.triggerStrike(this.player, this.elapsedMs);
+        var strike = bolometer.triggerStrike(this.player, this.elapsedMs);
+        if (strike && typeof bolometer.createWaveFromStrike === "function") {
+          var grid = this.currentLevel && this.currentLevel.grid ? this.currentLevel.grid : [];
+          var wave = bolometer.createWaveFromStrike(strike, grid);
+          if (wave) {
+            this.waves.push(wave);
+          }
+        }
       }
 
-      if (pitchChanged) {
+      var gridForWaves = this.currentLevel && this.currentLevel.grid ? this.currentLevel.grid : [];
+      var newlyDetected = false;
+      if (typeof bolometer.updateWaves === "function") {
+        newlyDetected = bolometer.updateWaves(this.waves, this.heatSources, gridForWaves, deltaMs);
+      }
+      if (typeof bolometer.tickHeatSources === "function") {
+        bolometer.tickHeatSources(this.heatSources, deltaMs);
+      }
+
+      if (pitchChanged || newlyDetected) {
         this.syncHud();
       }
     },
@@ -316,7 +342,14 @@
           this.currentLevelNumber + " / " + Constants.TOTAL_LEVELS;
       }
       if (this.ui.hudHeat) {
-        this.ui.hudHeat.textContent = "0 / 0";
+        var totalHeat = this.heatSources ? this.heatSources.length : 0;
+        var detectedHeat = 0;
+        for (var h = 0; h < totalHeat; h += 1) {
+          if (this.heatSources[h].detected) {
+            detectedHeat += 1;
+          }
+        }
+        this.ui.hudHeat.textContent = detectedHeat + " / " + totalHeat;
       }
       if (this.ui.hudPitch) {
         var activeIndex = this.player ? this.player.pitchIndex : 0;

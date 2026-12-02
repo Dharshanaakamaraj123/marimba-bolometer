@@ -37,20 +37,41 @@
 
     createBolometerPulse: function (x, y, angle, pitchIndex) {
       return {
+        originX: x || 0,
+        originY: y || 0,
         x: x || 0,
         y: y || 0,
         angle: angle || 0,
         pitchIndex: pitchIndex || 0,
-        active: false
+        radius: 10,
+        prevRadius: 0,
+        maxRange: Constants.BOLOMETER.WAVE_MAX_RANGE,
+        effectiveMaxRange: Constants.BOLOMETER.WAVE_MAX_RANGE,
+        speed: Constants.BOLOMETER.WAVE_SPEED_PX_PER_SEC,
+        halfAngle: Constants.BOLOMETER.WAVE_CONE_HALF_ANGLE,
+        rayLimits: [],
+        hitSourceIds: {},
+        active: true
       };
     },
 
-    createHeatSource: function (col, row, pitchIndex) {
+    createHeatSource: function (col, row, pitchIndex, id) {
+      var size = Constants.TILE_SIZE;
+      var c = col || 0;
+      var r = row || 0;
       return {
-        col: col || 0,
-        row: row || 0,
+        id: typeof id === "number" ? id : c + "_" + r,
+        col: c,
+        row: r,
+        x: c * size + size * 0.5,
+        y: r * size + size * 0.5,
+        radius: Constants.BOLOMETER.HEAT_SOURCE_RADIUS,
         pitchIndex: pitchIndex || 0,
-        detected: false
+        detected: false,
+        hintTimerMs: 0,
+        detectFlashMs: 0,
+        lastHintPitchIndex: null,
+        lastFeedbackType: null
       };
     },
 
@@ -234,6 +255,71 @@
         collidedX: collidedX,
         collidedY: collidedY
       };
+    },
+
+    castRayToWall: function (originX, originY, angle, maxDist, grid) {
+      var distMax = Math.max(0, maxDist || 0);
+      if (!grid || grid.length === 0) {
+        return distMax;
+      }
+
+      var size = Constants.TILE_SIZE;
+      var step = 4;
+      var cosA = Math.cos(angle);
+      var sinA = Math.sin(angle);
+
+      for (var d = step; d <= distMax; d += step) {
+        var px = originX + cosA * d;
+        var py = originY + sinA * d;
+        var col = Math.floor(px / size);
+        var row = Math.floor(py / size);
+        if (this.isTileSolid(grid, col, row)) {
+          return Math.max(0, d - step * 0.5);
+        }
+      }
+
+      var endX = originX + cosA * distMax;
+      var endY = originY + sinA * distMax;
+      if (this.isTileSolid(grid, Math.floor(endX / size), Math.floor(endY / size))) {
+        return Math.max(0, distMax - step * 0.5);
+      }
+
+      return distMax;
+    },
+
+    hasLineOfSight: function (x1, y1, x2, y2, grid) {
+      if (!grid || grid.length === 0) {
+        return true;
+      }
+
+      var dx = x2 - x1;
+      var dy = y2 - y1;
+      var dist = Math.hypot(dx, dy);
+      if (dist <= 1) {
+        return true;
+      }
+
+      var size = Constants.TILE_SIZE;
+      var step = 4;
+      var steps = Math.floor(dist / step);
+      var ux = dx / dist;
+      var uy = dy / dist;
+
+      for (var i = 1; i <= steps; i += 1) {
+        var d = i * step;
+        if (d >= dist) {
+          break;
+        }
+        var px = x1 + ux * d;
+        var py = y1 + uy * d;
+        var col = Math.floor(px / size);
+        var row = Math.floor(py / size);
+        if (this.isTileSolid(grid, col, row)) {
+          return false;
+        }
+      }
+
+      return true;
     }
   };
 
@@ -328,6 +414,13 @@
     if (deg >= -112.5 && deg < -67.5) return "up";
     if (deg >= -157.5 && deg < -112.5) return "up-left";
     return "left";
+  }
+
+  function normalizeSignedAngle(angle) {
+    var a = angle;
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a < -Math.PI) a += Math.PI * 2;
+    return a;
   }
 
   var BolometerModule = {
@@ -437,6 +530,208 @@
         timestampMs: elapsedMs || 0
       };
       return player.lastStrike;
+    },
+
+    createWaveFromStrike: function (strike, grid) {
+      if (!strike) {
+        return null;
+      }
+      var wave = EntitiesModule.createBolometerPulse(
+        strike.x,
+        strike.y,
+        strike.angle,
+        strike.pitchIndex
+      );
+      var samples = Constants.BOLOMETER.WAVE_ARC_SAMPLES;
+      wave.rayLimits = [];
+      var maxRayDist = 0;
+
+      for (var i = 0; i < samples; i += 1) {
+        var t = samples > 1 ? (i / (samples - 1)) * 2 - 1 : 0;
+        var rayAngle = wave.angle + t * wave.halfAngle;
+        var limit = CollisionModule.castRayToWall(
+          wave.originX,
+          wave.originY,
+          rayAngle,
+          wave.maxRange,
+          grid
+        );
+        if (limit > maxRayDist) {
+          maxRayDist = limit;
+        }
+        wave.rayLimits.push({
+          angle: rayAngle,
+          maxDist: limit
+        });
+      }
+
+      // If every ray hits a nearby wall, allow a brief wall-contact dissipation instead of lingering to maxRange
+      wave.effectiveMaxRange = maxRayDist < wave.maxRange
+        ? Math.min(wave.maxRange, Math.max(18, maxRayDist + 16))
+        : wave.maxRange;
+
+      return wave;
+    },
+
+    isSourceWithinWaveCone: function (wave, source) {
+      var dx = source.x - wave.originX;
+      var dy = source.y - wave.originY;
+      var dist = Math.hypot(dx, dy);
+
+      if (dist > wave.maxRange + source.radius) {
+        return { inCone: false, dist: dist };
+      }
+
+      if (dist <= source.radius) {
+        return { inCone: true, dist: dist };
+      }
+
+      var dirAngle = Math.atan2(dy, dx);
+      var diff = Math.abs(normalizeSignedAngle(dirAngle - wave.angle));
+      var angularPad = Math.atan2(source.radius, dist);
+      return {
+        inCone: diff <= wave.halfAngle + angularPad,
+        dist: dist
+      };
+    },
+
+    hasWaveSourceLineOfSight: function (wave, source, grid) {
+      if (CollisionModule.hasLineOfSight(wave.originX, wave.originY, source.x, source.y, grid)) {
+        return true;
+      }
+
+      var dx = source.x - wave.originX;
+      var dy = source.y - wave.originY;
+      var dist = Math.hypot(dx, dy);
+      if (dist <= source.radius) {
+        return true;
+      }
+
+      // Check left/right edge samples on the source disc so corner peeks match rendered cone rays
+      var perpX = -dy / dist;
+      var perpY = dx / dist;
+      var offset = source.radius * 0.55;
+      var size = Constants.TILE_SIZE;
+
+      for (var sign = -1; sign <= 1; sign += 2) {
+        var sx = source.x + perpX * offset * sign;
+        var sy = source.y + perpY * offset * sign;
+        var sampleCol = Math.floor(sx / size);
+        var sampleRow = Math.floor(sy / size);
+        if (CollisionModule.isTileSolid(grid, sampleCol, sampleRow)) {
+          continue;
+        }
+
+        var sampleAngle = Math.atan2(sy - wave.originY, sx - wave.originX);
+        var angleDiff = Math.abs(normalizeSignedAngle(sampleAngle - wave.angle));
+        if (angleDiff > wave.halfAngle) {
+          continue;
+        }
+
+        if (CollisionModule.hasLineOfSight(wave.originX, wave.originY, sx, sy, grid)) {
+          return true;
+        }
+      }
+
+      return false;
+    },
+
+    evaluateWaveHeatDetection: function (wave, heatSources, grid) {
+      var newlyDetected = false;
+      if (!wave || !heatSources || heatSources.length === 0) {
+        return false;
+      }
+
+      for (var i = 0; i < heatSources.length; i += 1) {
+        var source = heatSources[i];
+        if (wave.hitSourceIds[source.id]) {
+          continue;
+        }
+
+        var coneCheck = this.isSourceWithinWaveCone(wave, source);
+        if (!coneCheck.inCone) {
+          continue;
+        }
+
+        var dist = coneCheck.dist;
+        var wavefrontReached =
+          wave.radius >= dist - source.radius &&
+          wave.prevRadius <= dist + source.radius;
+
+        if (!wavefrontReached) {
+          continue;
+        }
+
+        wave.hitSourceIds[source.id] = true;
+
+        if (!this.hasWaveSourceLineOfSight(wave, source, grid)) {
+          continue;
+        }
+
+        if (wave.pitchIndex === source.pitchIndex) {
+          if (!source.detected) {
+            newlyDetected = true;
+          }
+          source.detected = true;
+          source.detectFlashMs = Constants.BOLOMETER.DETECT_FLASH_MS;
+          source.hintTimerMs = 0;
+          source.lastFeedbackType = "match";
+        } else if (!source.detected) {
+          source.hintTimerMs = Constants.BOLOMETER.HINT_DURATION_MS;
+          source.lastHintPitchIndex = wave.pitchIndex;
+          source.lastFeedbackType = "hint";
+        }
+      }
+
+      return newlyDetected;
+    },
+
+    updateWaves: function (waves, heatSources, grid, deltaMs) {
+      if (!waves || waves.length === 0) {
+        return false;
+      }
+
+      var dtSec = Math.max(0, (deltaMs || 0) / 1000);
+      var anyNewlyDetected = false;
+
+      for (var i = waves.length - 1; i >= 0; i -= 1) {
+        var wave = waves[i];
+        if (!wave.active) {
+          waves.splice(i, 1);
+          continue;
+        }
+
+        var rangeLimit = wave.effectiveMaxRange || wave.maxRange;
+        wave.prevRadius = wave.radius;
+        wave.radius = Math.min(rangeLimit, wave.radius + wave.speed * dtSec);
+
+        if (this.evaluateWaveHeatDetection(wave, heatSources, grid)) {
+          anyNewlyDetected = true;
+        }
+
+        if (wave.radius >= rangeLimit) {
+          wave.active = false;
+          waves.splice(i, 1);
+        }
+      }
+
+      return anyNewlyDetected;
+    },
+
+    tickHeatSources: function (heatSources, deltaMs) {
+      if (!heatSources) {
+        return;
+      }
+      var dt = Math.max(0, deltaMs || 0);
+      for (var i = 0; i < heatSources.length; i += 1) {
+        var source = heatSources[i];
+        if (source.hintTimerMs > 0) {
+          source.hintTimerMs = Math.max(0, source.hintTimerMs - dt);
+        }
+        if (source.detectFlashMs > 0) {
+          source.detectFlashMs = Math.max(0, source.detectFlashMs - dt);
+        }
+      }
     }
   };
 
