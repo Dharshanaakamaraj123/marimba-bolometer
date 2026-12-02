@@ -899,6 +899,23 @@
         : { detected: 0, total: 4, kind: "heat" };
       var isSensorNet = progress.kind === "sensor";
 
+      var hasSensorNet = Boolean(game.sensors && game.sensors.length > 0 && MarimbaGame.SensorNetwork);
+      var lockedSensor =
+        hasSensorNet && typeof MarimbaGame.SensorNetwork.getActiveLockedNotice === "function"
+          ? MarimbaGame.SensorNetwork.getActiveLockedNotice(game.sensors)
+          : null;
+      var timingSensor =
+        hasSensorNet && typeof MarimbaGame.SensorNetwork.getActiveTimingNotice === "function"
+          ? MarimbaGame.SensorNetwork.getActiveTimingNotice(game.sensors)
+          : null;
+      var mismatchSensor =
+        hasSensorNet && typeof MarimbaGame.SensorNetwork.getActiveMismatchNotice === "function"
+          ? MarimbaGame.SensorNetwork.getActiveMismatchNotice(game.sensors)
+          : null;
+      var showMismatchBanner = Boolean(
+        mismatchSensor && (mismatchSensor.sequenceLabel || mismatchSensor.timingMode)
+      );
+
       if (game.exitUnlockFlashMs > 0) {
         bannerText = isSensorNet
           ? "ALL " + progress.total + " SENSORS ACTIVATED · EXIT UNLOCKED"
@@ -927,14 +944,7 @@
         alpha = Math.min(1, game.lockedExitNoticeMs / 350);
         borderColor = "rgba(239, 68, 68, 0.72)";
         textColor = "#fca5a5";
-      } else if (
-        game.sensors &&
-        game.sensors.length > 0 &&
-        MarimbaGame.SensorNetwork &&
-        typeof MarimbaGame.SensorNetwork.getActiveLockedNotice === "function" &&
-        MarimbaGame.SensorNetwork.getActiveLockedNotice(game.sensors)
-      ) {
-        var lockedSensor = MarimbaGame.SensorNetwork.getActiveLockedNotice(game.sensors);
+      } else if (lockedSensor) {
         var nodeTag = lockedSensor.sequenceLabel ? "NODE " + lockedSensor.sequenceLabel : "SENSOR";
         var missingList =
           lockedSensor.lastMissingReqLabels && lockedSensor.lastMissingReqLabels.length > 0
@@ -944,20 +954,23 @@
         alpha = Math.min(1, lockedSensor.lockedTimerMs / 350);
         borderColor = "rgba(245, 158, 11, 0.82)";
         textColor = "#fcd34d";
-      } else if (
-        game.sensors &&
-        game.sensors.length > 0 &&
-        MarimbaGame.SensorNetwork &&
-        typeof MarimbaGame.SensorNetwork.getActiveTimingNotice === "function" &&
-        MarimbaGame.SensorNetwork.getActiveTimingNotice(game.sensors)
-      ) {
-        var timingSensor = MarimbaGame.SensorNetwork.getActiveTimingNotice(game.sensors);
+      } else if (timingSensor) {
         var tNodeTag = timingSensor.sequenceLabel ? "NODE " + timingSensor.sequenceLabel : "SENSOR";
         var windowLabel = MarimbaGame.SensorNetwork.getTimingWindowLabel(timingSensor.timingMode);
         bannerText = tNodeTag + " OFF-WINDOW · STRIKE ON " + windowLabel;
         alpha = Math.min(1, timingSensor.timingErrorMs / 350);
         borderColor = "rgba(251, 146, 60, 0.88)";
         textColor = "#fed7aa";
+      } else if (showMismatchBanner) {
+        var mNodeTag = mismatchSensor.sequenceLabel ? "NODE " + mismatchSensor.sequenceLabel : "SENSOR";
+        var expectedBand = MarimbaGame.Bolometer
+          ? MarimbaGame.Bolometer.getPitchBand(mismatchSensor.pitchIndex)
+          : null;
+        var noteLabel = expectedBand ? expectedBand.note : "MATCHING PITCH";
+        bannerText = mNodeTag + " WRONG PITCH · SWITCH TO " + noteLabel;
+        alpha = Math.min(1, mismatchSensor.mismatchTimerMs / 350);
+        borderColor = "rgba(239, 68, 68, 0.85)";
+        textColor = "#fca5a5";
       } else if (game.hazardRestartNoticeMs > 0) {
         bannerText = "HAZARD HIT · CHAMBER RESTARTED";
         alpha = Math.min(1, game.hazardRestartNoticeMs / 350);

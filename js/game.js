@@ -713,6 +713,13 @@
         MarimbaGame.SensorNetwork.hasTimingWindows(this.sensors)
       );
 
+      if (this.ui.hudBeatLabel) {
+        this.ui.hudBeatLabel.textContent =
+          hasTimingPuzzle && this.state === Constants.GAME_STATES.PLAYING
+            ? "Timing Beat"
+            : "Dampener Beat";
+      }
+
       if (this.ui.hudBeat) {
         var hasDampeners = Boolean(this.dampeners && this.dampeners.length > 0);
         var dampActive =
@@ -731,13 +738,19 @@
           if (hasDampeners) {
             this.ui.hudBeat.textContent = dampActive ? "Off-Beat Active" : "Open Window";
           } else if (hasTimingPuzzle) {
-            var beatState = MarimbaGame.SensorNetwork.getChamberBeatState(
-              this.sensors,
-              this.chamberElapsedMs
-            );
-            this.ui.hudBeat.textContent = beatState.label;
-            dampOpen = beatState.hasReadyTiming ? beatState.anyReadyOpen : beatState.isOnBeat;
-            dampActive = beatState.hasReadyTiming && !beatState.anyReadyOpen;
+            if (this.exitUnlocked) {
+              this.ui.hudBeat.textContent = "All Synced";
+              dampOpen = true;
+              dampActive = false;
+            } else {
+              var beatState = MarimbaGame.SensorNetwork.getChamberBeatState(
+                this.sensors,
+                this.chamberElapsedMs
+              );
+              this.ui.hudBeat.textContent = beatState.label;
+              dampOpen = beatState.hasReadyTiming ? beatState.anyReadyOpen : beatState.isOnBeat;
+              dampActive = beatState.hasReadyTiming && !beatState.anyReadyOpen;
+            }
           } else {
             this.ui.hudBeat.textContent = "Ready";
           }

@@ -1165,6 +1165,22 @@
       return best;
     },
 
+    getActiveMismatchNotice: function (sensors) {
+      if (!sensors || sensors.length === 0) {
+        return null;
+      }
+      var best = null;
+      for (var i = 0; i < sensors.length; i += 1) {
+        var s = sensors[i];
+        if (!s.activated && s.mismatchTimerMs > 0) {
+          if (!best || s.mismatchTimerMs > best.mismatchTimerMs) {
+            best = s;
+          }
+        }
+      }
+      return best;
+    },
+
     getChamberBeatState: function (sensors, chamberElapsedMs) {
       var elapsed = Math.max(0, chamberElapsedMs || 0);
       var cycleMs = 1111.111;
@@ -1193,12 +1209,22 @@
       var rawPhase = elapsed / cycleMs;
       var phase = ((rawPhase % 1) + 1) % 1;
       var isOnBeat = phase < 0.5;
+      var label;
+      if (hasReadyTiming) {
+        if (anyReadyOpen) {
+          label = isOnBeat ? "Beat 1 · ON Open" : "Beat 2 · OFF Open";
+        } else {
+          label = isOnBeat ? "Beat 1 · Wait OFF" : "Beat 2 · Wait ON";
+        }
+      } else {
+        label = isOnBeat ? "Beat 1 · On-Beat" : "Beat 2 · Off-Beat";
+      }
       return {
         hasTiming: hasTiming,
         phase: phase,
         beatIndex: isOnBeat ? 1 : 2,
         isOnBeat: isOnBeat,
-        label: isOnBeat ? "Beat 1 · On-Beat" : "Beat 2 · Off-Beat",
+        label: label,
         hasReadyTiming: hasReadyTiming,
         anyReadyOpen: anyReadyOpen
       };

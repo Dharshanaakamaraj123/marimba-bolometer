@@ -41,6 +41,7 @@
         hudPitch: document.getElementById("hud-pitch"),
         hudPitchBars: document.querySelectorAll("[data-pitch-bar]"),
         hudBeat: document.getElementById("hud-beat"),
+        hudBeatLabel: document.getElementById("hud-beat-label"),
         hudBeatPill: document.getElementById("hud-beat-pill"),
         hudStatus: document.getElementById("hud-status"),
         btnMenu: document.getElementById("btn-menu"),
