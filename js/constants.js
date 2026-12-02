@@ -1,0 +1,48 @@
+(function (global) {
+  "use strict";
+
+  var MarimbaGame = (global.MarimbaGame = global.MarimbaGame || {});
+
+  MarimbaGame.Constants = Object.freeze({
+    GAME_ID: "G0797",
+    GAME_TITLE: "Marimba Bolometer",
+    TOTAL_LEVELS: 5,
+
+    CANVAS_WIDTH: 960,
+    CANVAS_HEIGHT: 576,
+    TILE_SIZE: 48,
+    GRID_COLS: 20,
+    GRID_ROWS: 12,
+
+    TILE_TYPES: Object.freeze({
+      VOID: 0,
+      FLOOR: 1,
+      WALL: 2,
+      UNSTABLE: 3,
+      EXIT: 4,
+      START: 5
+    }),
+
+    TIMING: Object.freeze({
+      UNSTABLE_CRUMBLE_MS: 2000,
+      MAX_DELTA_MS: 50
+    }),
+
+    GAME_STATES: Object.freeze({
+      BOOT: "BOOT",
+      TITLE: "TITLE",
+      PLAYING: "PLAYING",
+      PAUSED: "PAUSED",
+      LEVEL_COMPLETE: "LEVEL_COMPLETE",
+      FAILED: "FAILED",
+      VICTORY: "VICTORY"
+    }),
+
+    PITCH_BANDS: Object.freeze([
+      Object.freeze({ id: 0, label: "Low", note: "C4", frequencyHz: 261.63, color: "#38bdf8" }),
+      Object.freeze({ id: 1, label: "Mid-Low", note: "E4", frequencyHz: 329.63, color: "#14b8a6" }),
+      Object.freeze({ id: 2, label: "Mid-High", note: "G4", frequencyHz: 392.0, color: "#f59e0b" }),
+      Object.freeze({ id: 3, label: "High", note: "B4", frequencyHz: 493.88, color: "#ef4444" })
+    ])
+  });
+})(window);

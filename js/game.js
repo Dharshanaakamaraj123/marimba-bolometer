@@ -1,0 +1,182 @@
+(function (global) {
+  "use strict";
+
+  var MarimbaGame = (global.MarimbaGame = global.MarimbaGame || {});
+  var Constants = MarimbaGame.Constants;
+
+  var MENU_PANELS = Object.freeze({
+    NONE: "NONE",
+    MAIN: "MAIN",
+    HOW_TO_PLAY: "HOW_TO_PLAY",
+    SETTINGS: "SETTINGS"
+  });
+
+  var GameModule = {
+    initialized: false,
+    state: Constants.GAME_STATES.BOOT,
+    activeMenuPanel: MENU_PANELS.MAIN,
+    currentLevelNumber: 1,
+    elapsedMs: 0,
+    modules: null,
+    ui: null,
+
+    MENU_PANELS: MENU_PANELS,
+
+    init: function (config) {
+      this.modules = config.modules;
+      this.ui = config.ui;
+      this.currentLevelNumber = 1;
+      this.elapsedMs = 0;
+      this.initialized = true;
+      this.showMainMenu();
+    },
+
+    setState: function (nextState) {
+      this.state = nextState;
+      this.syncUi();
+    },
+
+    getState: function () {
+      return this.state;
+    },
+
+    showMainMenu: function () {
+      this.state = Constants.GAME_STATES.TITLE;
+      this.activeMenuPanel = MENU_PANELS.MAIN;
+      this.syncUi();
+    },
+
+    openMenuPanel: function (panelName) {
+      if (this.state !== Constants.GAME_STATES.TITLE) {
+        this.state = Constants.GAME_STATES.TITLE;
+      }
+      this.activeMenuPanel = panelName;
+      this.syncUi();
+    },
+
+    enterGameReady: function () {
+      if (this.modules && this.modules.Audio) {
+        this.modules.Audio.unlock();
+      }
+      this.activeMenuPanel = MENU_PANELS.NONE;
+      this.state = Constants.GAME_STATES.PLAYING;
+      this.syncUi();
+    },
+
+    handleEscape: function () {
+      if (
+        this.state === Constants.GAME_STATES.TITLE &&
+        (this.activeMenuPanel === MENU_PANELS.HOW_TO_PLAY ||
+          this.activeMenuPanel === MENU_PANELS.SETTINGS)
+      ) {
+        this.openMenuPanel(MENU_PANELS.MAIN);
+        return true;
+      }
+
+      if (this.state === Constants.GAME_STATES.PLAYING) {
+        this.showMainMenu();
+        return true;
+      }
+
+      return false;
+    },
+
+    update: function (deltaMs) {
+      this.elapsedMs += deltaMs || 0;
+    },
+
+    render: function () {
+      if (this.modules && this.modules.Renderer) {
+        this.modules.Renderer.renderFrame(this);
+      }
+    },
+
+    syncUi: function () {
+      this.syncHud();
+      this.syncMenuOverlay();
+      this.syncAudioControls();
+    },
+
+    syncHud: function () {
+      if (!this.ui) {
+        return;
+      }
+
+      if (this.ui.hudLevel) {
+        this.ui.hudLevel.textContent =
+          this.currentLevelNumber + " / " + Constants.TOTAL_LEVELS;
+      }
+      if (this.ui.hudHeat) {
+        this.ui.hudHeat.textContent = "0 / 0";
+      }
+      if (this.ui.hudPitch) {
+        var defaultPitch = Constants.PITCH_BANDS[0];
+        this.ui.hudPitch.textContent = defaultPitch.label + " (" + defaultPitch.note + ")";
+      }
+      if (this.ui.hudBeat) {
+        this.ui.hudBeat.textContent =
+          this.state === Constants.GAME_STATES.PLAYING ? "Ready" : "Standby";
+      }
+      if (this.ui.hudStatus) {
+        this.ui.hudStatus.textContent =
+          this.state === Constants.GAME_STATES.PLAYING ? "Chamber Ready" : "Main Menu";
+      }
+
+      var inGameReady = this.state === Constants.GAME_STATES.PLAYING;
+      if (this.ui.btnMenu) {
+        this.ui.btnMenu.hidden = !inGameReady;
+      }
+      if (this.ui.btnRestart) {
+        this.ui.btnRestart.hidden = !inGameReady;
+      }
+    },
+
+    syncMenuOverlay: function () {
+      if (!this.ui || !this.ui.overlay) {
+        return;
+      }
+
+      var showOverlay = this.state === Constants.GAME_STATES.TITLE;
+      this.ui.overlay.classList.toggle("is-hidden", !showOverlay);
+
+      if (this.ui.menuMain) {
+        this.ui.menuMain.hidden = this.activeMenuPanel !== MENU_PANELS.MAIN;
+      }
+      if (this.ui.menuHowTo) {
+        this.ui.menuHowTo.hidden = this.activeMenuPanel !== MENU_PANELS.HOW_TO_PLAY;
+      }
+      if (this.ui.menuSettings) {
+        this.ui.menuSettings.hidden = this.activeMenuPanel !== MENU_PANELS.SETTINGS;
+      }
+    },
+
+    syncAudioControls: function () {
+      if (!this.ui || !this.modules || !this.modules.Audio) {
+        return;
+      }
+
+      var muted = this.modules.Audio.isMuted();
+
+      if (this.ui.btnMute) {
+        this.ui.btnMute.textContent = muted ? "Audio: Off" : "Audio: On";
+        this.ui.btnMute.setAttribute("aria-pressed", String(muted));
+      }
+
+      if (this.ui.btnSettingsMute) {
+        this.ui.btnSettingsMute.setAttribute("aria-pressed", String(muted));
+      }
+
+      if (this.ui.settingsMuteLabel) {
+        this.ui.settingsMuteLabel.textContent = muted ? "Muted" : "Unmuted";
+      }
+
+      if (this.ui.settingsAudioDesc) {
+        this.ui.settingsAudioDesc.textContent = muted
+          ? "All sound effects and resonance cues are muted."
+          : "Sound effects and marimba resonance cues are enabled.";
+      }
+    }
+  };
+
+  MarimbaGame.Game = GameModule;
+})(window);

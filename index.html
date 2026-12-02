@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Marimba Bolometer (G0797)</title>
+  <link rel="stylesheet" href="css/styles.css" />
+
+  <!-- Core Namespace & Dependency-Ordered Deferred Scripts (file:// safe) -->
+  <script defer src="js/constants.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/input.js"></script>
+  <script defer src="js/entities.js"></script>
+  <script defer src="js/levels.js"></script>
+  <script defer src="js/renderer.js"></script>
+  <script defer src="js/game.js"></script>
+  <script defer src="js/main.js"></script>
+</head>
+<body>
+  <div id="app-shell">
+    <header id="hud-bar" aria-label="Game Status HUD">
+      <div class="hud-brand">
+        <span class="hud-title">Marimba Bolometer</span>
+        <span class="hud-id">G0797</span>
+      </div>
+
+      <div class="hud-metrics">
+        <div class="hud-pill">
+          <span class="hud-label">Chamber</span>
+          <span id="hud-level" class="hud-value">1 / 5</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">Heat Sources</span>
+          <span id="hud-heat" class="hud-value">0 / 0</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">Mallet Pitch</span>
+          <span id="hud-pitch" class="hud-value">Low (C4)</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">Dampener Beat</span>
+          <span id="hud-beat" class="hud-value">Standby</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <span id="hud-status" class="hud-status-badge">Main Menu</span>
+        <button id="btn-menu" type="button" class="hud-btn" hidden>Menu</button>
+        <button id="btn-mute" type="button" class="hud-btn" aria-pressed="false">Audio: On</button>
+        <button id="btn-restart" type="button" class="hud-btn" hidden>Reset</button>
+      </div>
+    </header>
+
+    <main id="stage-container">
+      <canvas
+        id="game-canvas"
+        width="960"
+        height="576"
+        aria-label="Marimba Bolometer Percussion Chamber"
+      ></canvas>
+
+      <div id="game-overlay" class="overlay-panel" aria-live="polite">
+        <!-- Main Title Screen -->
+        <section id="menu-main" class="menu-card menu-card--title is-active" aria-label="Main Menu">
+          <div class="title-badge-row">
+            <span class="game-id-tag">Game ID: G0797</span>
+          </div>
+
+          <div class="marimba-crest" aria-hidden="true">
+            <span class="crest-bar crest-bar--1"></span>
+            <span class="crest-bar crest-bar--2"></span>
+            <span class="crest-bar crest-bar--3"></span>
+            <span class="crest-bar crest-bar--4"></span>
+            <span class="crest-bar crest-bar--5"></span>
+          </div>
+
+          <h1 id="overlay-title" class="main-title">MARIMBA BOLOMETER</h1>
+          <p id="overlay-message" class="main-subtitle">
+            Listen to the darkness. Find the hidden resonance.
+          </p>
+
+          <nav class="menu-actions" aria-label="Primary Menu Actions">
+            <button id="btn-play" type="button" class="menu-btn menu-btn--primary">
+              PLAY
+            </button>
+            <button id="btn-how-to-play" type="button" class="menu-btn">
+              HOW TO PLAY
+            </button>
+            <button id="btn-settings" type="button" class="menu-btn">
+              SETTINGS
+            </button>
+          </nav>
+        </section>
+
+        <!-- How To Play Modal Panel -->
+        <section
+          id="menu-howto"
+          class="menu-card menu-card--panel"
+          aria-label="How To Play"
+          hidden
+        >
+          <div class="panel-header">
+            <span class="panel-kicker">Field Manual</span>
+            <h2 class="panel-title">HOW TO PLAY</h2>
+          </div>
+
+          <div class="panel-body howto-grid">
+            <div class="howto-block">
+              <h3>Objective</h3>
+              <ul class="howto-list">
+                <li>Explore dark percussion chambers and detect every hidden heat source.</li>
+                <li>Aim your bolometer and tune mallet pitch to match each source's resonance.</li>
+                <li>Keep moving across unstable tiles—they crumble <strong>2.0s</strong> after contact.</li>
+                <li>Time your pings in the open gaps between off-beat acoustic dampeners.</li>
+              </ul>
+            </div>
+
+            <div class="howto-block">
+              <h3>Controls</h3>
+              <dl class="controls-list">
+                <div><dt>Move</dt><dd>WASD / Arrow Keys</dd></div>
+                <div><dt>Aim Bolometer</dt><dd>Mouse Cursor</dd></div>
+                <div><dt>Tune Pitch</dt><dd>1–4 or Q / E</dd></div>
+                <div><dt>Strike / Ping</dt><dd>Left Click / Space</dd></div>
+                <div><dt>Reset Chamber</dt><dd>R</dd></div>
+                <div><dt>Close Menu / Mute</dt><dd>ESC / M</dd></div>
+              </dl>
+            </div>
+          </div>
+
+          <div class="panel-footer">
+            <span class="esc-hint">Press ESC to return</span>
+            <button id="btn-howto-close" type="button" class="menu-btn menu-btn--secondary">
+              BACK
+            </button>
+          </div>
+        </section>
+
+        <!-- Settings Modal Panel -->
+        <section
+          id="menu-settings"
+          class="menu-card menu-card--panel menu-card--narrow"
+          aria-label="Settings"
+          hidden
+        >
+          <div class="panel-header">
+            <span class="panel-kicker">Chamber Acoustics</span>
+            <h2 class="panel-title">SETTINGS</h2>
+          </div>
+
+          <div class="panel-body settings-list">
+            <div class="setting-row">
+              <div class="setting-info">
+                <span class="setting-name">Master Audio</span>
+                <span id="settings-audio-desc" class="setting-desc">
+                  Sound effects and marimba resonance cues are enabled.
+                </span>
+              </div>
+              <button
+                id="btn-settings-mute"
+                type="button"
+                class="toggle-btn"
+                aria-pressed="false"
+              >
+                <span class="toggle-indicator" aria-hidden="true"></span>
+                <span id="settings-mute-label">Unmuted</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="panel-footer">
+            <span class="esc-hint">Press ESC to return</span>
+            <button id="btn-settings-close" type="button" class="menu-btn menu-btn--secondary">
+              BACK
+            </button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer id="controls-hint" aria-label="Controls Reference">
+      <span>Move: WASD / Arrows</span>
+      <span>Aim: Mouse</span>
+      <span>Pitch: 1-4 / Q-E</span>
+      <span>Ping: Click / Space</span>
+      <span>Menu: ESC</span>
+      <span>Mute: M</span>
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,198 @@
+(function (global) {
+  "use strict";
+
+  var MarimbaGame = (global.MarimbaGame = global.MarimbaGame || {});
+
+  var MainModule = {
+    initialized: false,
+    rafId: null,
+    lastTimestamp: 0,
+
+    verifyDependencies: function () {
+      var required = [
+        "Constants",
+        "Audio",
+        "Input",
+        "Entities",
+        "Levels",
+        "Renderer",
+        "Game"
+      ];
+      var missing = [];
+
+      for (var i = 0; i < required.length; i += 1) {
+        if (!MarimbaGame[required[i]]) {
+          missing.push(required[i]);
+        }
+      }
+
+      if (missing.length > 0) {
+        throw new Error("Missing MarimbaGame modules: " + missing.join(", "));
+      }
+    },
+
+    collectDom: function () {
+      return {
+        canvas: document.getElementById("game-canvas"),
+        hudLevel: document.getElementById("hud-level"),
+        hudHeat: document.getElementById("hud-heat"),
+        hudPitch: document.getElementById("hud-pitch"),
+        hudBeat: document.getElementById("hud-beat"),
+        hudStatus: document.getElementById("hud-status"),
+        btnMenu: document.getElementById("btn-menu"),
+        btnMute: document.getElementById("btn-mute"),
+        btnRestart: document.getElementById("btn-restart"),
+        overlay: document.getElementById("game-overlay"),
+        menuMain: document.getElementById("menu-main"),
+        menuHowTo: document.getElementById("menu-howto"),
+        menuSettings: document.getElementById("menu-settings"),
+        btnPlay: document.getElementById("btn-play"),
+        btnHowToPlay: document.getElementById("btn-how-to-play"),
+        btnSettings: document.getElementById("btn-settings"),
+        btnHowToClose: document.getElementById("btn-howto-close"),
+        btnSettingsClose: document.getElementById("btn-settings-close"),
+        btnSettingsMute: document.getElementById("btn-settings-mute"),
+        settingsMuteLabel: document.getElementById("settings-mute-label"),
+        settingsAudioDesc: document.getElementById("settings-audio-desc")
+      };
+    },
+
+    bindMenuUi: function (ui) {
+      var Game = MarimbaGame.Game;
+      var Audio = MarimbaGame.Audio;
+
+      function handleMuteToggle() {
+        Audio.toggleMute();
+        Game.syncAudioControls();
+      }
+
+      if (ui.btnPlay) {
+        ui.btnPlay.addEventListener("click", function () {
+          Game.enterGameReady();
+        });
+      }
+
+      if (ui.btnHowToPlay) {
+        ui.btnHowToPlay.addEventListener("click", function () {
+          Game.openMenuPanel(Game.MENU_PANELS.HOW_TO_PLAY);
+        });
+      }
+
+      if (ui.btnSettings) {
+        ui.btnSettings.addEventListener("click", function () {
+          Game.openMenuPanel(Game.MENU_PANELS.SETTINGS);
+        });
+      }
+
+      if (ui.btnHowToClose) {
+        ui.btnHowToClose.addEventListener("click", function () {
+          Game.openMenuPanel(Game.MENU_PANELS.MAIN);
+        });
+      }
+
+      if (ui.btnSettingsClose) {
+        ui.btnSettingsClose.addEventListener("click", function () {
+          Game.openMenuPanel(Game.MENU_PANELS.MAIN);
+        });
+      }
+
+      if (ui.btnMenu) {
+        ui.btnMenu.addEventListener("click", function () {
+          Game.showMainMenu();
+        });
+      }
+
+      if (ui.btnRestart) {
+        ui.btnRestart.addEventListener("click", function () {
+          Game.enterGameReady();
+        });
+      }
+
+      if (ui.btnMute) {
+        ui.btnMute.addEventListener("click", handleMuteToggle);
+      }
+
+      if (ui.btnSettingsMute) {
+        ui.btnSettingsMute.addEventListener("click", handleMuteToggle);
+      }
+
+      global.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+          if (Game.handleEscape()) {
+            event.preventDefault();
+          }
+        } else if (event.key === "m" || event.key === "M") {
+          handleMuteToggle();
+        }
+      });
+    },
+
+    bootstrap: function () {
+      if (this.initialized) {
+        return;
+      }
+
+      this.verifyDependencies();
+      var ui = this.collectDom();
+
+      if (!ui.canvas) {
+        throw new Error("Missing #game-canvas element.");
+      }
+
+      MarimbaGame.Audio.init();
+      MarimbaGame.Input.init(ui.canvas);
+      MarimbaGame.Entities.init();
+      MarimbaGame.Levels.init();
+      MarimbaGame.Renderer.init(ui.canvas);
+      MarimbaGame.Game.init({
+        modules: {
+          Constants: MarimbaGame.Constants,
+          Audio: MarimbaGame.Audio,
+          Input: MarimbaGame.Input,
+          Entities: MarimbaGame.Entities,
+          Levels: MarimbaGame.Levels,
+          Renderer: MarimbaGame.Renderer
+        },
+        ui: ui
+      });
+
+      this.bindMenuUi(ui);
+      this.initialized = true;
+      this.startLoop();
+    },
+
+    startLoop: function () {
+      var self = this;
+
+      function tick(timestamp) {
+        if (!self.lastTimestamp) {
+          self.lastTimestamp = timestamp;
+        }
+
+        var rawDelta = timestamp - self.lastTimestamp;
+        self.lastTimestamp = timestamp;
+        var deltaMs = Math.min(
+          Math.max(rawDelta, 0),
+          MarimbaGame.Constants.TIMING.MAX_DELTA_MS
+        );
+
+        MarimbaGame.Game.update(deltaMs);
+        MarimbaGame.Game.render();
+
+        self.rafId = global.requestAnimationFrame(tick);
+      }
+
+      this.rafId = global.requestAnimationFrame(tick);
+    }
+  };
+
+  MarimbaGame.Main = MainModule;
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () {
+      MainModule.bootstrap();
+    });
+  } else {
+    MainModule.bootstrap();
+  }
+})(window);
