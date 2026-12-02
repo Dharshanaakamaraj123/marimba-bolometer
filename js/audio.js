@@ -181,6 +181,64 @@
       }
     },
 
+    playWaveDampened: function () {
+      if (!this.canPlaySound()) {
+        return false;
+      }
+
+      try {
+        var ctx = this.context;
+        var now = ctx.currentTime;
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(175, now);
+        osc.frequency.exponentialRampToValueAtTime(62, now + 0.095);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.042, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+        return true;
+      } catch (err) {
+        return false;
+      }
+    },
+
+    playDampenerPulse: function () {
+      if (!this.canPlaySound()) {
+        return false;
+      }
+
+      try {
+        var ctx = this.context;
+        var now = ctx.currentTime;
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(112, now);
+        osc.frequency.exponentialRampToValueAtTime(78, now + 0.055);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.015, now + 0.006);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.07);
+        return true;
+      } catch (err) {
+        return false;
+      }
+    },
+
     playExitUnlock: function () {
       if (!this.canPlaySound()) {
         return false;

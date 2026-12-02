@@ -50,6 +50,7 @@
     waves: [],
     heatSources: [],
     sensors: [],
+    dampeners: [],
     unstableTiles: [],
     unstableTileMap: {},
     exitPos: null,
@@ -174,6 +175,10 @@
       this.sensors =
         Levels && typeof Levels.getSensors === "function"
           ? Levels.getSensors(this.currentLevel)
+          : [];
+      this.dampeners =
+        Levels && typeof Levels.getDampeners === "function"
+          ? Levels.getDampeners(this.currentLevel)
           : [];
       this.unstableTiles =
         Levels && typeof Levels.getUnstableTiles === "function"
@@ -332,6 +337,17 @@
 
       var gridForWaves = this.currentLevel && this.currentLevel.grid ? this.currentLevel.grid : [];
       var audio = this.modules && this.modules.Audio ? this.modules.Audio : null;
+      var dampenerChanged = false;
+      if (MarimbaGame.Dampeners && this.dampeners && this.dampeners.length > 0) {
+        var dampenerResult = MarimbaGame.Dampeners.updateDampeners(
+          this.dampeners,
+          this.chamberElapsedMs,
+          deltaMs,
+          audio
+        );
+        dampenerChanged = dampenerResult.stateChanged;
+      }
+
       var newlyDetected = false;
       if (typeof bolometer.updateWaves === "function") {
         newlyDetected = bolometer.updateWaves(
@@ -340,7 +356,8 @@
           gridForWaves,
           deltaMs,
           this.sensors,
-          audio
+          audio,
+          this.dampeners
         );
       }
       if (typeof bolometer.tickHeatSources === "function") {
@@ -354,7 +371,7 @@
         this.checkExitUnlock();
       }
 
-      if (pitchChanged || newlyDetected) {
+      if (pitchChanged || newlyDetected || dampenerChanged) {
         this.syncHud();
       }
     },
@@ -612,11 +629,32 @@
         }
       }
       if (this.ui.hudBeat) {
+        var hasDampeners = Boolean(this.dampeners && this.dampeners.length > 0);
+        var dampActive =
+          hasDampeners &&
+          this.state === Constants.GAME_STATES.PLAYING &&
+          MarimbaGame.Dampeners &&
+          MarimbaGame.Dampeners.isAnyActive(this.dampeners);
+        var dampOpen =
+          hasDampeners &&
+          this.state === Constants.GAME_STATES.PLAYING &&
+          !dampActive;
+
         if (this.state === Constants.GAME_STATES.LEVEL_COMPLETE) {
           this.ui.hudBeat.textContent = "Complete";
+        } else if (this.state === Constants.GAME_STATES.PLAYING) {
+          if (hasDampeners) {
+            this.ui.hudBeat.textContent = dampActive ? "Off-Beat Active" : "Open Window";
+          } else {
+            this.ui.hudBeat.textContent = "Ready";
+          }
         } else {
-          this.ui.hudBeat.textContent =
-            this.state === Constants.GAME_STATES.PLAYING ? "Ready" : "Standby";
+          this.ui.hudBeat.textContent = "Standby";
+        }
+
+        if (this.ui.hudBeatPill) {
+          this.ui.hudBeatPill.classList.toggle("is-dampening", Boolean(dampActive));
+          this.ui.hudBeatPill.classList.toggle("is-open", Boolean(dampOpen));
         }
       }
       if (this.ui.hudStatus) {

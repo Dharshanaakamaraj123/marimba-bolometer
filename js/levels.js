@@ -98,6 +98,12 @@
         { col: 16, row: 10, pitchIndex: 3, links: [5] },
         { col: 23, row: 2, pitchIndex: 0, links: [5] },
         { col: 23, row: 10, pitchIndex: 1, links: [] }
+      ],
+      dampeners: [
+        { col: 7, row: 2, phaseOffset: 0 },
+        { col: 14, row: 6, phaseOffset: 0 },
+        { col: 15, row: 10, phaseOffset: 0 },
+        { col: 22, row: 9, phaseOffset: 0 }
       ]
     },
     { id: 3, name: "Off-Beat Mutes", bpm: 100, grid: [], heatSources: [] },
@@ -191,6 +197,25 @@
         var def = level.sensors[i];
         list.push(
           Entities.createSensor(def.col, def.row, def.pitchIndex, i, def.links)
+        );
+      }
+      return list;
+    },
+
+    getDampeners: function (level) {
+      if (!level || !level.dampeners || level.dampeners.length === 0) {
+        return [];
+      }
+      if (MarimbaGame.Dampeners && typeof MarimbaGame.Dampeners.createFromList === "function") {
+        return MarimbaGame.Dampeners.createFromList(level.dampeners, level.bpm);
+      }
+
+      var Entities = MarimbaGame.Entities;
+      var list = [];
+      for (var i = 0; i < level.dampeners.length; i += 1) {
+        var def = level.dampeners[i];
+        list.push(
+          Entities.createAcousticDampener(def.col, def.row, def.phaseOffset, i, level.bpm)
         );
       }
       return list;

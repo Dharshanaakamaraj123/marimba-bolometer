@@ -936,6 +936,10 @@
         this.renderSensorNetwork(game.sensors, game.exitPos, game.exitUnlocked, game.elapsedMs);
       }
 
+      if (game.dampeners && game.dampeners.length > 0) {
+        this.renderAcousticDampeners(game.dampeners, game.elapsedMs);
+      }
+
       if (game.waves && game.waves.length > 0) {
         this.renderBolometerWaves(game.waves);
       }
@@ -952,6 +956,126 @@
       this.renderViewportVignette();
       this.renderChamberHeader(game.currentLevelNumber, levelName, hasGrid, levelInfo);
       this.renderExitStatusBanner(game);
+    },
+
+    renderAcousticDampeners: function (dampeners, elapsedMs) {
+      var ctx = this.ctx;
+      var time = elapsedMs || 0;
+
+      for (var i = 0; i < dampeners.length; i += 1) {
+        var d = dampeners[i];
+        var fieldRadius = d.radius || Constants.BOLOMETER.DAMPENER_RADIUS;
+        var emitterRadius = d.emitterRadius || Constants.BOLOMETER.DAMPENER_EMITTER_RADIUS;
+        var absorbMax = Constants.BOLOMETER.DAMPENER_ABSORB_FLASH_MS || 550;
+        var absorbRatio = d.absorbFlashMs > 0 ? Math.min(1, d.absorbFlashMs / absorbMax) : 0;
+
+        ctx.save();
+
+        if (d.active) {
+          var pulse = 0.5 + 0.5 * Math.sin(time * 0.012 + i);
+          var fieldGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, fieldRadius);
+          fieldGrad.addColorStop(0, "rgba(245, 158, 11, " + (0.28 + absorbRatio * 0.25).toFixed(3) + ")");
+          fieldGrad.addColorStop(0.65, "rgba(239, 68, 68, " + (0.12 + pulse * 0.06).toFixed(3) + ")");
+          fieldGrad.addColorStop(1, "rgba(239, 68, 68, 0)");
+
+          ctx.fillStyle = fieldGrad;
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, fieldRadius, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Active outer muffling ring
+          ctx.strokeStyle = absorbRatio > 0
+            ? "rgba(252, 165, 165, " + (0.65 + absorbRatio * 0.35).toFixed(3) + ")"
+            : "rgba(245, 158, 11, " + (0.52 + pulse * 0.24).toFixed(3) + ")";
+          ctx.lineWidth = 2 + absorbRatio * 1.4;
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, fieldRadius, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Inward-pulling muffling ripple showing wave absorption
+          var inwardProgress = ((d.phase - 0.5) * 2) % 1;
+          var rippleRadius = emitterRadius + (1 - inwardProgress) * (fieldRadius - emitterRadius);
+          ctx.strokeStyle = "rgba(251, 191, 36, " + (0.28 + inwardProgress * 0.22).toFixed(3) + ")";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, rippleRadius, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Active emitter hardware
+          ctx.fillStyle = "#1c1317";
+          ctx.strokeStyle = "#f59e0b";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, emitterRadius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = absorbRatio > 0 ? "#fca5a5" : "#fbbf24";
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, 4.5 + pulse * 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Inactive (open window) subtle zone boundary + pre-pulse telegraph
+          ctx.setLineDash([5, 6]);
+          ctx.strokeStyle = d.telegraphing
+            ? "rgba(245, 158, 11, 0.34)"
+            : "rgba(148, 163, 184, 0.16)";
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, fieldRadius, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Beat-phase charge arc on emitter
+          var chargeRatio = Math.min(1, (d.phase || 0) / 0.5);
+          ctx.fillStyle = "rgba(12, 16, 26, 0.9)";
+          ctx.strokeStyle = d.telegraphing ? "rgba(245, 158, 11, 0.72)" : "rgba(100, 116, 139, 0.55)";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, emitterRadius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.strokeStyle = "rgba(20, 184, 166, 0.65)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(
+            d.x,
+            d.y,
+            emitterRadius - 3,
+            -Math.PI * 0.5,
+            -Math.PI * 0.5 + Math.PI * 2 * chargeRatio
+          );
+          ctx.stroke();
+
+          ctx.fillStyle = d.telegraphing ? "#f59e0b" : "#475569";
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Micro-badge when absorbing a wave or while dampening
+        if (absorbRatio > 0 || d.active) {
+          ctx.font = "700 8px 'Segoe UI', system-ui, sans-serif";
+          var label = absorbRatio > 0 ? "MUFFLED" : "MUTE";
+          var labelW = ctx.measureText(label).width + 8;
+          var labelX = d.x - labelW * 0.5;
+          var labelY = d.y - emitterRadius - 15;
+          ctx.fillStyle = "rgba(14, 10, 16, 0.9)";
+          ctx.strokeStyle = absorbRatio > 0
+            ? "rgba(239, 68, 68, 0.85)"
+            : "rgba(245, 158, 11, 0.65)";
+          ctx.lineWidth = 1;
+          ctx.fillRect(labelX, labelY, labelW, 11);
+          ctx.strokeRect(labelX + 0.5, labelY + 0.5, labelW - 1, 10);
+          ctx.fillStyle = absorbRatio > 0 ? "#fca5a5" : "#fbbf24";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(label, d.x, labelY + 6);
+        }
+
+        ctx.restore();
+      }
     },
 
     renderSensorNetwork: function (sensors, exitPos, exitUnlocked, elapsedMs) {

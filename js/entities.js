@@ -52,6 +52,8 @@
         rayLimits: [],
         hitSourceIds: {},
         hitSensorIds: {},
+        hitDampenerIds: {},
+        dampened: false,
         active: true
       };
     },
@@ -97,12 +99,27 @@
       };
     },
 
-    createAcousticDampener: function (col, row, phaseOffset) {
+    createAcousticDampener: function (col, row, phaseOffset, id, bpm) {
+      var size = Constants.TILE_SIZE;
+      var c = col || 0;
+      var r = row || 0;
+      var beatMs = 60000 / (Number(bpm) || 96);
       return {
-        col: col || 0,
-        row: row || 0,
-        phaseOffset: phaseOffset || 0,
-        active: false
+        id: typeof id === "number" ? id : c + "_" + r,
+        col: c,
+        row: r,
+        x: c * size + size * 0.5,
+        y: r * size + size * 0.5,
+        radius: Constants.BOLOMETER.DAMPENER_RADIUS,
+        emitterRadius: Constants.BOLOMETER.DAMPENER_EMITTER_RADIUS,
+        phaseOffset: Number(phaseOffset) || 0,
+        beatMs: beatMs,
+        cycleMs: beatMs * 2,
+        phase: 0,
+        active: false,
+        telegraphing: false,
+        absorbFlashMs: 0,
+        absorbCount: 0
       };
     },
 
@@ -731,7 +748,7 @@
       return newlyDetected;
     },
 
-    updateWaves: function (waves, heatSources, grid, deltaMs, sensors, audio) {
+    updateWaves: function (waves, heatSources, grid, deltaMs, sensors, audio, dampeners) {
       if (!waves || waves.length === 0) {
         return false;
       }
@@ -749,6 +766,15 @@
         var rangeLimit = wave.effectiveMaxRange || wave.maxRange;
         wave.prevRadius = wave.radius;
         wave.radius = Math.min(rangeLimit, wave.radius + wave.speed * dtSec);
+
+        if (
+          dampeners &&
+          dampeners.length > 0 &&
+          DampenersModule.evaluateWave(wave, dampeners, grid, audio)
+        ) {
+          waves.splice(i, 1);
+          continue;
+        }
 
         if (this.evaluateWaveHeatDetection(wave, heatSources, grid)) {
           anyNewlyDetected = true;
@@ -987,10 +1013,122 @@
     }
   };
 
+  var DampenersModule = {
+    createFromList: function (dampenerDefs, bpm) {
+      var list = [];
+      if (!dampenerDefs || dampenerDefs.length === 0) {
+        return list;
+      }
+      for (var i = 0; i < dampenerDefs.length; i += 1) {
+        var def = dampenerDefs[i];
+        list.push(
+          EntitiesModule.createAcousticDampener(
+            def.col,
+            def.row,
+            def.phaseOffset,
+            i,
+            bpm
+          )
+        );
+      }
+      return list;
+    },
+
+    isAnyActive: function (dampeners) {
+      if (!dampeners || dampeners.length === 0) {
+        return false;
+      }
+      for (var i = 0; i < dampeners.length; i += 1) {
+        if (dampeners[i].active) {
+          return true;
+        }
+      }
+      return false;
+    },
+
+    updateDampeners: function (dampeners, chamberElapsedMs, deltaMs, audio) {
+      if (!dampeners || dampeners.length === 0) {
+        return { anyActive: false, stateChanged: false };
+      }
+
+      var elapsed = Math.max(0, chamberElapsedMs || 0);
+      var dt = Math.max(0, deltaMs || 0);
+      var prevAnyActive = this.isAnyActive(dampeners);
+      var anyActive = false;
+      var anyJustActivated = false;
+
+      for (var i = 0; i < dampeners.length; i += 1) {
+        var dampener = dampeners[i];
+        var cycle = dampener.cycleMs || 1250;
+        var rawPhase = elapsed / cycle + (dampener.phaseOffset || 0);
+        var phase = ((rawPhase % 1) + 1) % 1;
+        var wasActive = dampener.active;
+        var nextActive = phase >= 0.5;
+
+        dampener.phase = phase;
+        dampener.active = nextActive;
+        dampener.telegraphing = !nextActive && phase >= 0.36;
+
+        if (nextActive) {
+          anyActive = true;
+          if (!wasActive) {
+            anyJustActivated = true;
+          }
+        }
+
+        if (dampener.absorbFlashMs > 0) {
+          dampener.absorbFlashMs = Math.max(0, dampener.absorbFlashMs - dt);
+        }
+      }
+
+      if (anyJustActivated && audio && typeof audio.playDampenerPulse === "function") {
+        audio.playDampenerPulse();
+      }
+
+      return {
+        anyActive: anyActive,
+        stateChanged: anyActive !== prevAnyActive
+      };
+    },
+
+    evaluateWave: function (wave, dampeners, grid, audio) {
+      if (!wave || !wave.active || !dampeners || dampeners.length === 0) {
+        return false;
+      }
+
+      if (!wave.hitDampenerIds) {
+        wave.hitDampenerIds = {};
+      }
+
+      for (var i = 0; i < dampeners.length; i += 1) {
+        var dampener = dampeners[i];
+        if (!dampener.active) {
+          continue;
+        }
+
+        if (!BolometerModule.evaluateWaveTargetContact(wave, dampener, wave.hitDampenerIds, grid)) {
+          continue;
+        }
+
+        wave.active = false;
+        wave.dampened = true;
+        dampener.absorbFlashMs = Constants.BOLOMETER.DAMPENER_ABSORB_FLASH_MS || 550;
+        dampener.absorbCount += 1;
+        if (audio && typeof audio.playWaveDampened === "function") {
+          audio.playWaveDampened();
+        }
+        return true;
+      }
+
+      return false;
+    }
+  };
+
   MarimbaGame.Entities = EntitiesModule;
   MarimbaGame.Collision = CollisionModule;
   MarimbaGame.Camera = CameraModule;
   MarimbaGame.Bolometer = BolometerModule;
   MarimbaGame.UnstableTiles = UnstableTilesModule;
   MarimbaGame.SensorNetwork = SensorNetworkModule;
+  MarimbaGame.Dampeners = DampenersModule;
 })(window);
