@@ -32,6 +32,7 @@
     activeMenuPanel: MENU_PANELS.MAIN,
     tutorialStepIndex: 0,
     currentLevelNumber: 1,
+    currentLevel: null,
     elapsedMs: 0,
     player: null,
     modules: null,
@@ -95,11 +96,17 @@
       if (this.modules && this.modules.Input) {
         this.modules.Input.reset();
       }
+      this.currentLevel =
+        this.modules && this.modules.Levels
+          ? this.modules.Levels.getLevel(this.currentLevelNumber)
+          : null;
+
       if (this.modules && this.modules.Entities) {
-        this.player = this.modules.Entities.createPlayer(
-          Constants.CANVAS_WIDTH * 0.5,
-          Constants.CANVAS_HEIGHT * 0.5
-        );
+        var spawn =
+          this.modules.Levels && typeof this.modules.Levels.getSpawnPosition === "function"
+            ? this.modules.Levels.getSpawnPosition(this.currentLevel)
+            : { x: Constants.CANVAS_WIDTH * 0.5, y: Constants.CANVAS_HEIGHT * 0.5 };
+        this.player = this.modules.Entities.createPlayer(spawn.x, spawn.y);
       }
       this.activeMenuPanel = MENU_PANELS.NONE;
       this.state = Constants.GAME_STATES.PLAYING;
@@ -148,13 +155,37 @@
       player.vx = dirX * player.speed;
       player.vy = dirY * player.speed;
 
-      var minX = Constants.PLAYER.CHAMBER_PADDING + player.radius;
-      var maxX = Constants.CANVAS_WIDTH - Constants.PLAYER.CHAMBER_PADDING - player.radius;
-      var minY = Constants.PLAYER.CHAMBER_PADDING + player.radius;
-      var maxY = Constants.CANVAS_HEIGHT - Constants.PLAYER.CHAMBER_PADDING - player.radius;
+      var grid = this.currentLevel && this.currentLevel.grid ? this.currentLevel.grid : [];
+      var hasGrid = grid.length > 0;
+      var pad = hasGrid ? 0 : Constants.PLAYER.CHAMBER_PADDING;
+      var bounds = {
+        minX: pad + player.radius,
+        maxX: Constants.CANVAS_WIDTH - pad - player.radius,
+        minY: pad + player.radius,
+        maxY: Constants.CANVAS_HEIGHT - pad - player.radius
+      };
 
-      player.x = Math.max(minX, Math.min(maxX, player.x + player.vx * dtSec));
-      player.y = Math.max(minY, Math.min(maxY, player.y + player.vy * dtSec));
+      var collision = MarimbaGame.Collision;
+      if (collision && typeof collision.moveCircleWithGridCollision === "function") {
+        var result = collision.moveCircleWithGridCollision(
+          player.x,
+          player.y,
+          player.vx * dtSec,
+          player.vy * dtSec,
+          player.radius,
+          grid,
+          bounds
+        );
+        player.x = result.x;
+        player.y = result.y;
+        player.collidedX = result.collidedX;
+        player.collidedY = result.collidedY;
+      } else {
+        player.x = Math.max(bounds.minX, Math.min(bounds.maxX, player.x + player.vx * dtSec));
+        player.y = Math.max(bounds.minY, Math.min(bounds.maxY, player.y + player.vy * dtSec));
+        player.collidedX = false;
+        player.collidedY = false;
+      }
 
       if (moveMag > 0) {
         player.isMoving = true;

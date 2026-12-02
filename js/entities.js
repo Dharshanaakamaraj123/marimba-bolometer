@@ -68,5 +68,170 @@
     }
   };
 
+  function clampValue(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+  }
+
+  var CollisionModule = {
+    isSolidTileType: function (tileType) {
+      return tileType === Constants.TILE_TYPES.WALL;
+    },
+
+    getTileAt: function (grid, col, row) {
+      if (!grid || grid.length === 0) {
+        return Constants.TILE_TYPES.FLOOR;
+      }
+      if (row < 0 || row >= grid.length || col < 0 || col >= grid[row].length) {
+        return Constants.TILE_TYPES.WALL;
+      }
+      return grid[row][col];
+    },
+
+    isTileSolid: function (grid, col, row) {
+      return this.isSolidTileType(this.getTileAt(grid, col, row));
+    },
+
+    getTileBounds: function (col, row) {
+      var size = Constants.TILE_SIZE;
+      return {
+        left: col * size,
+        top: row * size,
+        right: (col + 1) * size,
+        bottom: (row + 1) * size
+      };
+    },
+
+    resolveCircleVsRect: function (cx, cy, radius, rect) {
+      var closestX = clampValue(cx, rect.left, rect.right);
+      var closestY = clampValue(cy, rect.top, rect.bottom);
+      var dx = cx - closestX;
+      var dy = cy - closestY;
+      var distSq = dx * dx + dy * dy;
+      var touchEpsilon = 1e-6;
+
+      if (distSq >= radius * radius - touchEpsilon) {
+        return { x: cx, y: cy, collided: false };
+      }
+
+      if (distSq > 1e-8) {
+        var dist = Math.sqrt(distSq);
+        var overlap = radius - dist;
+        return {
+          x: cx + (dx / dist) * overlap,
+          y: cy + (dy / dist) * overlap,
+          collided: true
+        };
+      }
+
+      // Circle center is inside the rectangle: push out along nearest edge
+      var penLeft = cx - rect.left;
+      var penRight = rect.right - cx;
+      var penTop = cy - rect.top;
+      var penBottom = rect.bottom - cy;
+      var minPen = Math.min(penLeft, penRight, penTop, penBottom);
+
+      if (minPen === penLeft) {
+        return { x: rect.left - radius, y: cy, collided: true };
+      }
+      if (minPen === penRight) {
+        return { x: rect.right + radius, y: cy, collided: true };
+      }
+      if (minPen === penTop) {
+        return { x: cx, y: rect.top - radius, collided: true };
+      }
+      return { x: cx, y: rect.bottom + radius, collided: true };
+    },
+
+    resolveCircleGridCollisions: function (cx, cy, radius, grid) {
+      if (!grid || grid.length === 0) {
+        return { x: cx, y: cy, collided: false };
+      }
+
+      var size = Constants.TILE_SIZE;
+      var minCol = Math.floor((cx - radius) / size) - 1;
+      var maxCol = Math.floor((cx + radius) / size) + 1;
+      var minRow = Math.floor((cy - radius) / size) - 1;
+      var maxRow = Math.floor((cy + radius) / size) + 1;
+
+      var x = cx;
+      var y = cy;
+      var anyCollision = false;
+
+      // Run two passes so corner/multi-tile pushouts converge cleanly
+      for (var pass = 0; pass < 2; pass += 1) {
+        for (var row = minRow; row <= maxRow; row += 1) {
+          for (var col = minCol; col <= maxCol; col += 1) {
+            if (!this.isTileSolid(grid, col, row)) {
+              continue;
+            }
+            var rect = this.getTileBounds(col, row);
+            var resolved = this.resolveCircleVsRect(x, y, radius, rect);
+            if (resolved.collided) {
+              x = resolved.x;
+              y = resolved.y;
+              anyCollision = true;
+            }
+          }
+        }
+      }
+
+      return { x: x, y: y, collided: anyCollision };
+    },
+
+    moveCircleWithGridCollision: function (x, y, dx, dy, radius, grid, bounds) {
+      var minX = bounds ? bounds.minX : radius;
+      var maxX = bounds ? bounds.maxX : Constants.CANVAS_WIDTH - radius;
+      var minY = bounds ? bounds.minY : radius;
+      var maxY = bounds ? bounds.maxY : Constants.CANVAS_HEIGHT - radius;
+
+      var maxDelta = Math.max(Math.abs(dx), Math.abs(dy));
+      var maxStep = Math.max(1, radius * 0.5);
+      var steps = Math.max(1, Math.ceil(maxDelta / maxStep));
+      var stepDx = dx / steps;
+      var stepDy = dy / steps;
+
+      var nextX = x;
+      var nextY = y;
+      var collidedX = false;
+      var collidedY = false;
+
+      for (var i = 0; i < steps; i += 1) {
+        // Horizontal axis step + resolution
+        var targetX = nextX + stepDx;
+        var clampedX = clampValue(targetX, minX, maxX);
+        if (clampedX !== targetX) {
+          collidedX = true;
+        }
+        var resX = this.resolveCircleGridCollisions(clampedX, nextY, radius, grid);
+        if (resX.collided) {
+          collidedX = true;
+        }
+        nextX = clampValue(resX.x, minX, maxX);
+        nextY = clampValue(resX.y, minY, maxY);
+
+        // Vertical axis step + resolution
+        var targetY = nextY + stepDy;
+        var clampedY = clampValue(targetY, minY, maxY);
+        if (clampedY !== targetY) {
+          collidedY = true;
+        }
+        var resY = this.resolveCircleGridCollisions(nextX, clampedY, radius, grid);
+        if (resY.collided) {
+          collidedY = true;
+        }
+        nextX = clampValue(resY.x, minX, maxX);
+        nextY = clampValue(resY.y, minY, maxY);
+      }
+
+      return {
+        x: nextX,
+        y: nextY,
+        collidedX: collidedX,
+        collidedY: collidedY
+      };
+    }
+  };
+
   MarimbaGame.Entities = EntitiesModule;
+  MarimbaGame.Collision = CollisionModule;
 })(window);

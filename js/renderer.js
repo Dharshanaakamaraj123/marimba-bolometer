@@ -147,42 +147,89 @@
       }
     },
 
+    renderChamberTiles: function (grid) {
+      var ctx = this.ctx;
+      var size = Constants.TILE_SIZE;
+      var TILE_TYPES = Constants.TILE_TYPES;
+
+      for (var row = 0; row < grid.length; row += 1) {
+        for (var col = 0; col < grid[row].length; col += 1) {
+          var tile = grid[row][col];
+          var x = col * size;
+          var y = row * size;
+
+          if (tile === TILE_TYPES.WALL) {
+            // Solid chamber stone / acoustic baffle wall
+            ctx.fillStyle = "#1a2336";
+            ctx.fillRect(x, y, size, size);
+
+            // Inner beveled cap
+            ctx.fillStyle = "#243049";
+            ctx.fillRect(x + 3, y + 3, size - 6, size - 8);
+
+            // Subtle amber/teal rim highlight
+            ctx.strokeStyle = "rgba(56, 189, 248, 0.22)";
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
+
+            ctx.fillStyle = "rgba(245, 158, 11, 0.16)";
+            ctx.fillRect(x + 4, y + 3, size - 8, 2);
+          } else {
+            // Walkable percussion chamber floor tile
+            ctx.fillStyle = (row + col) % 2 === 0 ? "rgba(15, 21, 35, 0.58)" : "rgba(12, 17, 29, 0.58)";
+            ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
+
+            if (tile === TILE_TYPES.START) {
+              ctx.strokeStyle = "rgba(20, 184, 166, 0.35)";
+              ctx.lineWidth = 1.5;
+              ctx.strokeRect(x + 6, y + 6, size - 12, size - 12);
+            }
+          }
+        }
+      }
+    },
+
     renderGameReadyStage: function (game) {
       var ctx = this.ctx;
       var w = Constants.CANVAS_WIDTH;
       var h = Constants.CANVAS_HEIGHT;
       var pad = Constants.PLAYER.CHAMBER_PADDING;
       var levelInfo =
-        game.modules && game.modules.Levels
+        game.currentLevel ||
+        (game.modules && game.modules.Levels
           ? game.modules.Levels.getLevel(game.currentLevelNumber)
-          : null;
+          : null);
       var levelName = levelInfo ? levelInfo.name : "Resonance Chamber";
+      var hasGrid = Boolean(levelInfo && levelInfo.grid && levelInfo.grid.length > 0);
 
-      // Chamber perimeter frame
-      ctx.strokeStyle = "rgba(20, 184, 166, 0.38)";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
+      if (hasGrid) {
+        this.renderChamberTiles(levelInfo.grid);
+      } else {
+        // Chamber perimeter frame fallback when no grid is defined
+        ctx.strokeStyle = "rgba(20, 184, 166, 0.38)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
 
-      // Subtle corner anchors inside chamber boundary
-      ctx.fillStyle = "rgba(245, 158, 11, 0.45)";
-      var corners = [
-        [pad, pad],
-        [w - pad, pad],
-        [pad, h - pad],
-        [w - pad, h - pad]
-      ];
-      for (var c = 0; c < corners.length; c += 1) {
-        ctx.fillRect(corners[c][0] - 3, corners[c][1] - 3, 6, 6);
+        ctx.fillStyle = "rgba(245, 158, 11, 0.45)";
+        var corners = [
+          [pad, pad],
+          [w - pad, pad],
+          [pad, h - pad],
+          [w - pad, h - pad]
+        ];
+        for (var c = 0; c < corners.length; c += 1) {
+          ctx.fillRect(corners[c][0] - 3, corners[c][1] - 3, 6, 6);
+        }
       }
 
       // Subtle top chamber header
       ctx.textAlign = "center";
-      ctx.fillStyle = "rgba(245, 158, 11, 0.85)";
+      ctx.fillStyle = "rgba(245, 158, 11, 0.9)";
       ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
       ctx.fillText(
         "CHAMBER " + game.currentLevelNumber + " · " + levelName.toUpperCase(),
         w * 0.5,
-        pad + 24
+        hasGrid ? 29 : pad + 24
       );
 
       if (game.player) {
