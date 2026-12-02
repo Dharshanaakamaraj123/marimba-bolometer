@@ -35,6 +35,7 @@
     currentLevel: null,
     elapsedMs: 0,
     player: null,
+    camera: null,
     modules: null,
     ui: null,
 
@@ -108,6 +109,26 @@
             : { x: Constants.CANVAS_WIDTH * 0.5, y: Constants.CANVAS_HEIGHT * 0.5 };
         this.player = this.modules.Entities.createPlayer(spawn.x, spawn.y);
       }
+
+      if (MarimbaGame.Camera) {
+        var worldDims =
+          this.modules &&
+          this.modules.Levels &&
+          typeof this.modules.Levels.getWorldDimensions === "function"
+            ? this.modules.Levels.getWorldDimensions(this.currentLevel)
+            : { width: Constants.CANVAS_WIDTH, height: Constants.CANVAS_HEIGHT };
+
+        this.camera = MarimbaGame.Camera.create(
+          Constants.CANVAS_WIDTH,
+          Constants.CANVAS_HEIGHT,
+          worldDims.width,
+          worldDims.height
+        );
+        if (this.player) {
+          MarimbaGame.Camera.snapTo(this.camera, this.player.x, this.player.y);
+        }
+      }
+
       this.activeMenuPanel = MENU_PANELS.NONE;
       this.state = Constants.GAME_STATES.PLAYING;
       this.syncUi();
@@ -140,6 +161,29 @@
       }
 
       this.updatePlayer(dtMs);
+      this.updateCamera(dtMs);
+    },
+
+    updateCamera: function (deltaMs) {
+      if (!this.camera || !this.player || !MarimbaGame.Camera) {
+        return;
+      }
+
+      var worldDims =
+        this.modules &&
+        this.modules.Levels &&
+        typeof this.modules.Levels.getWorldDimensions === "function"
+          ? this.modules.Levels.getWorldDimensions(this.currentLevel)
+          : { width: Constants.CANVAS_WIDTH, height: Constants.CANVAS_HEIGHT };
+
+      if (
+        this.camera.worldWidth !== worldDims.width ||
+        this.camera.worldHeight !== worldDims.height
+      ) {
+        MarimbaGame.Camera.setWorldSize(this.camera, worldDims.width, worldDims.height);
+      }
+
+      MarimbaGame.Camera.follow(this.camera, this.player.x, this.player.y, deltaMs);
     },
 
     updatePlayer: function (deltaMs) {
@@ -158,11 +202,17 @@
       var grid = this.currentLevel && this.currentLevel.grid ? this.currentLevel.grid : [];
       var hasGrid = grid.length > 0;
       var pad = hasGrid ? 0 : Constants.PLAYER.CHAMBER_PADDING;
+      var worldDims =
+        this.modules &&
+        this.modules.Levels &&
+        typeof this.modules.Levels.getWorldDimensions === "function"
+          ? this.modules.Levels.getWorldDimensions(this.currentLevel)
+          : { width: Constants.CANVAS_WIDTH, height: Constants.CANVAS_HEIGHT };
       var bounds = {
         minX: pad + player.radius,
-        maxX: Constants.CANVAS_WIDTH - pad - player.radius,
+        maxX: worldDims.width - pad - player.radius,
         minY: pad + player.radius,
-        maxY: Constants.CANVAS_HEIGHT - pad - player.radius
+        maxY: worldDims.height - pad - player.radius
       };
 
       var collision = MarimbaGame.Collision;

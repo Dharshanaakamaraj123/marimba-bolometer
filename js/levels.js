@@ -96,6 +96,21 @@
         x: Constants.CANVAS_WIDTH * 0.5,
         y: Constants.CANVAS_HEIGHT * 0.5
       };
+    },
+
+    getWorldDimensions: function (level) {
+      var size = Constants.TILE_SIZE;
+      if (level && level.grid && level.grid.length > 0 && level.grid[0].length > 0) {
+        return {
+          width: level.grid[0].length * size,
+          height: level.grid.length * size
+        };
+      }
+
+      return {
+        width: Constants.CANVAS_WIDTH,
+        height: Constants.CANVAS_HEIGHT
+      };
     }
   };
 

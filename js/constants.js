@@ -36,6 +36,11 @@
       IDLE_ANIM_SPEED: 0.0032
     }),
 
+    CAMERA: Object.freeze({
+      FOLLOW_SMOOTHING: 10,
+      SNAP_THRESHOLD: 0.05
+    }),
+
     GAME_STATES: Object.freeze({
       BOOT: "BOOT",
       TITLE: "TITLE",

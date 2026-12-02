@@ -147,46 +147,110 @@
       }
     },
 
-    renderChamberTiles: function (grid) {
+    renderChamberTiles: function (grid, camera) {
       var ctx = this.ctx;
       var size = Constants.TILE_SIZE;
       var TILE_TYPES = Constants.TILE_TYPES;
+      var rows = grid.length;
+      var cols = rows > 0 ? grid[0].length : 0;
 
-      for (var row = 0; row < grid.length; row += 1) {
-        for (var col = 0; col < grid[row].length; col += 1) {
+      var camX = camera ? camera.x : 0;
+      var camY = camera ? camera.y : 0;
+      var viewW = camera ? camera.viewportWidth : Constants.CANVAS_WIDTH;
+      var viewH = camera ? camera.viewportHeight : Constants.CANVAS_HEIGHT;
+
+      var startCol = Math.max(0, Math.floor(camX / size) - 1);
+      var endCol = Math.min(cols - 1, Math.ceil((camX + viewW) / size) + 1);
+      var startRow = Math.max(0, Math.floor(camY / size) - 1);
+      var endRow = Math.min(rows - 1, Math.ceil((camY + viewH) / size) + 1);
+
+      for (var row = startRow; row <= endRow; row += 1) {
+        for (var col = startCol; col <= endCol; col += 1) {
           var tile = grid[row][col];
           var x = col * size;
           var y = row * size;
 
           if (tile === TILE_TYPES.WALL) {
             // Solid chamber stone / acoustic baffle wall
-            ctx.fillStyle = "#1a2336";
+            ctx.fillStyle = "#0b101b";
             ctx.fillRect(x, y, size, size);
 
-            // Inner beveled cap
-            ctx.fillStyle = "#243049";
-            ctx.fillRect(x + 3, y + 3, size - 6, size - 8);
+            // Raised upper baffle face
+            ctx.fillStyle = "#1b253a";
+            ctx.fillRect(x + 1, y + 1, size - 2, size - 7);
 
-            // Subtle amber/teal rim highlight
+            // Inner chamfered stone cap
+            ctx.fillStyle = "#25324d";
+            ctx.fillRect(x + 4, y + 4, size - 8, size - 13);
+
+            // Marimba resonator flute grooves
+            ctx.fillStyle = "rgba(9, 13, 22, 0.55)";
+            ctx.fillRect(x + 11, y + 8, 4, size - 21);
+            ctx.fillRect(x + 22, y + 8, 4, size - 21);
+            ctx.fillRect(x + 33, y + 8, 4, size - 21);
+
+            // Warm bronze-amber top catchlight & cool cyan rim
+            ctx.fillStyle = "rgba(245, 158, 11, 0.24)";
+            ctx.fillRect(x + 4, y + 4, size - 8, 2);
+
             ctx.strokeStyle = "rgba(56, 189, 248, 0.22)";
             ctx.lineWidth = 1;
             ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
-
-            ctx.fillStyle = "rgba(245, 158, 11, 0.16)";
-            ctx.fillRect(x + 4, y + 3, size - 8, 2);
           } else {
             // Walkable percussion chamber floor tile
-            ctx.fillStyle = (row + col) % 2 === 0 ? "rgba(15, 21, 35, 0.58)" : "rgba(12, 17, 29, 0.58)";
-            ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
+            var isEven = (row + col) % 2 === 0;
+            ctx.fillStyle = isEven ? "rgba(16, 23, 38, 0.88)" : "rgba(13, 19, 32, 0.88)";
+            ctx.fillRect(x, y, size, size);
+
+            // Subtle slate seam and recessed inlay border
+            ctx.strokeStyle = "rgba(38, 50, 76, 0.48)";
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
+
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.03)";
+            ctx.strokeRect(x + 5.5, y + 5.5, size - 11, size - 11);
+
+            // Tiny corner acoustic rivet accent
+            ctx.fillStyle = "rgba(56, 189, 248, 0.12)";
+            ctx.fillRect(x + 4, y + 4, 2, 2);
+
+            // Ambient occlusion shadow cast below solid walls
+            if (row > 0 && grid[row - 1][col] === TILE_TYPES.WALL) {
+              ctx.fillStyle = "rgba(4, 6, 11, 0.45)";
+              ctx.fillRect(x, y, size, 6);
+            }
 
             if (tile === TILE_TYPES.START) {
-              ctx.strokeStyle = "rgba(20, 184, 166, 0.35)";
+              ctx.strokeStyle = "rgba(20, 184, 166, 0.42)";
               ctx.lineWidth = 1.5;
-              ctx.strokeRect(x + 6, y + 6, size - 12, size - 12);
+              ctx.strokeRect(x + 7, y + 7, size - 14, size - 14);
+
+              ctx.beginPath();
+              ctx.arc(x + size * 0.5, y + size * 0.5, 9, 0, Math.PI * 2);
+              ctx.strokeStyle = "rgba(245, 158, 11, 0.35)";
+              ctx.stroke();
             }
           }
         }
       }
+    },
+
+    renderViewportVignette: function () {
+      var ctx = this.ctx;
+      var w = Constants.CANVAS_WIDTH;
+      var h = Constants.CANVAS_HEIGHT;
+      var vignette = ctx.createRadialGradient(
+        w * 0.5,
+        h * 0.5,
+        h * 0.36,
+        w * 0.5,
+        h * 0.5,
+        w * 0.65
+      );
+      vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
+      vignette.addColorStop(1, "rgba(3, 5, 10, 0.42)");
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, w, h);
     },
 
     renderGameReadyStage: function (game) {
@@ -201,9 +265,15 @@
           : null);
       var levelName = levelInfo ? levelInfo.name : "Resonance Chamber";
       var hasGrid = Boolean(levelInfo && levelInfo.grid && levelInfo.grid.length > 0);
+      var camX = game.camera ? Math.round(game.camera.x) : 0;
+      var camY = game.camera ? Math.round(game.camera.y) : 0;
+
+      // World space rendering (camera-offset aligned for tiles and player)
+      ctx.save();
+      ctx.translate(-camX, -camY);
 
       if (hasGrid) {
-        this.renderChamberTiles(levelInfo.grid);
+        this.renderChamberTiles(levelInfo.grid, game.camera);
       } else {
         // Chamber perimeter frame fallback when no grid is defined
         ctx.strokeStyle = "rgba(20, 184, 166, 0.38)";
@@ -222,7 +292,15 @@
         }
       }
 
-      // Subtle top chamber header
+      if (game.player) {
+        this.renderPlayer(game.player);
+      }
+
+      ctx.restore();
+
+      // Screen space atmospheric vignette & chamber header
+      this.renderViewportVignette();
+
       ctx.textAlign = "center";
       ctx.fillStyle = "rgba(245, 158, 11, 0.9)";
       ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
@@ -231,10 +309,6 @@
         w * 0.5,
         hasGrid ? 29 : pad + 24
       );
-
-      if (game.player) {
-        this.renderPlayer(game.player);
-      }
     },
 
     renderPlayer: function (player) {

@@ -232,6 +232,87 @@
     }
   };
 
+  var CameraModule = {
+    create: function (viewportWidth, viewportHeight, worldWidth, worldHeight) {
+      var vw = viewportWidth || Constants.CANVAS_WIDTH;
+      var vh = viewportHeight || Constants.CANVAS_HEIGHT;
+      var ww = Math.max(vw, worldWidth || vw);
+      var wh = Math.max(vh, worldHeight || vh);
+
+      return {
+        x: 0,
+        y: 0,
+        targetX: 0,
+        targetY: 0,
+        viewportWidth: vw,
+        viewportHeight: vh,
+        worldWidth: ww,
+        worldHeight: wh,
+        maxX: Math.max(0, ww - vw),
+        maxY: Math.max(0, wh - vh)
+      };
+    },
+
+    setWorldSize: function (camera, worldWidth, worldHeight) {
+      if (!camera) {
+        return;
+      }
+      camera.worldWidth = Math.max(camera.viewportWidth, worldWidth || camera.viewportWidth);
+      camera.worldHeight = Math.max(camera.viewportHeight, worldHeight || camera.viewportHeight);
+      camera.maxX = Math.max(0, camera.worldWidth - camera.viewportWidth);
+      camera.maxY = Math.max(0, camera.worldHeight - camera.viewportHeight);
+      camera.x = clampValue(camera.x, 0, camera.maxX);
+      camera.y = clampValue(camera.y, 0, camera.maxY);
+    },
+
+    computeClampedTarget: function (camera, focusX, focusY) {
+      var rawX = focusX - camera.viewportWidth * 0.5;
+      var rawY = focusY - camera.viewportHeight * 0.5;
+      return {
+        x: clampValue(rawX, 0, camera.maxX),
+        y: clampValue(rawY, 0, camera.maxY)
+      };
+    },
+
+    snapTo: function (camera, focusX, focusY) {
+      if (!camera) {
+        return;
+      }
+      var target = this.computeClampedTarget(camera, focusX, focusY);
+      camera.targetX = target.x;
+      camera.targetY = target.y;
+      camera.x = target.x;
+      camera.y = target.y;
+    },
+
+    follow: function (camera, focusX, focusY, deltaMs) {
+      if (!camera) {
+        return;
+      }
+      var target = this.computeClampedTarget(camera, focusX, focusY);
+      camera.targetX = target.x;
+      camera.targetY = target.y;
+
+      var dtSec = Math.max(0, (deltaMs || 0) / 1000);
+      var smoothing = Constants.CAMERA.FOLLOW_SMOOTHING;
+      var alpha = 1 - Math.exp(-smoothing * dtSec);
+
+      camera.x += (target.x - camera.x) * alpha;
+      camera.y += (target.y - camera.y) * alpha;
+
+      if (Math.abs(target.x - camera.x) < Constants.CAMERA.SNAP_THRESHOLD) {
+        camera.x = target.x;
+      }
+      if (Math.abs(target.y - camera.y) < Constants.CAMERA.SNAP_THRESHOLD) {
+        camera.y = target.y;
+      }
+
+      camera.x = clampValue(camera.x, 0, camera.maxX);
+      camera.y = clampValue(camera.y, 0, camera.maxY);
+    }
+  };
+
   MarimbaGame.Entities = EntitiesModule;
   MarimbaGame.Collision = CollisionModule;
+  MarimbaGame.Camera = CameraModule;
 })(window);
