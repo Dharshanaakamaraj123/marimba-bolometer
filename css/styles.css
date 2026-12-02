@@ -1072,4 +1072,9 @@ body {
   .hud-pill {
     min-width: 78px;
   }
+
+  .hud-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
 }

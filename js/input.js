@@ -69,6 +69,10 @@
       var self = this;
 
       this._onKeyDown = function (event) {
+        if (event.ctrlKey || event.metaKey || event.altKey) {
+          return;
+        }
+
         var code = event.code || event.key;
         if (code) {
           self.state.keys[code] = true;
@@ -146,6 +150,13 @@
         self.state.aimMode = "mouse";
 
         if (isPlayingState()) {
+          if (
+            document.activeElement &&
+            document.activeElement !== self.canvas &&
+            typeof document.activeElement.blur === "function"
+          ) {
+            document.activeElement.blur();
+          }
           self.state.pendingFire = true;
         }
       };

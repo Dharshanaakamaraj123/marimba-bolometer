@@ -267,7 +267,13 @@
             event.preventDefault();
           }
         } else if (event.code === "KeyP" || event.key === "p" || event.key === "P") {
-          if (!event.repeat && Game.togglePause()) {
+          if (
+            !event.repeat &&
+            !event.ctrlKey &&
+            !event.metaKey &&
+            !event.altKey &&
+            Game.togglePause()
+          ) {
             event.preventDefault();
           }
         } else if (event.code === "KeyR" || event.key === "r" || event.key === "R") {
@@ -282,7 +288,7 @@
             event.preventDefault();
           }
         } else if (event.key === "m" || event.key === "M") {
-          if (!event.repeat) {
+          if (!event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) {
             handleMuteToggle();
           }
         }
