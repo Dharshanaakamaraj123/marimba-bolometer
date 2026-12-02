@@ -783,7 +783,7 @@
       return this.hasWaveSourceLineOfSight(wave, target, grid);
     },
 
-    evaluateWaveHeatDetection: function (wave, heatSources, grid) {
+    evaluateWaveHeatDetection: function (wave, heatSources, grid, audio) {
       var newlyDetected = false;
       if (!wave || !heatSources || heatSources.length === 0) {
         return false;
@@ -798,6 +798,10 @@
         if (wave.pitchIndex === source.pitchIndex) {
           if (!source.detected) {
             newlyDetected = true;
+            if (audio && typeof audio.playHeatDetect === "function") {
+              var band = this.getPitchBand(source.pitchIndex);
+              audio.playHeatDetect(band ? band.frequencyHz : 261.63);
+            }
           }
           source.detected = true;
           source.detectFlashMs = Constants.BOLOMETER.DETECT_FLASH_MS;
@@ -807,6 +811,9 @@
           source.hintTimerMs = Constants.BOLOMETER.HINT_DURATION_MS;
           source.lastHintPitchIndex = wave.pitchIndex;
           source.lastFeedbackType = "hint";
+          if (audio && typeof audio.playHeatHint === "function") {
+            audio.playHeatHint();
+          }
         }
       }
 
@@ -841,7 +848,7 @@
           continue;
         }
 
-        if (this.evaluateWaveHeatDetection(wave, heatSources, grid)) {
+        if (this.evaluateWaveHeatDetection(wave, heatSources, grid, audio)) {
           anyNewlyDetected = true;
         }
         if (

@@ -446,6 +446,134 @@
       } catch (err) {
         return false;
       }
+    },
+
+    playStrikeNote: function (frequencyHz) {
+      if (!this.canPlaySound()) {
+        return false;
+      }
+
+      try {
+        var ctx = this.context;
+        var now = ctx.currentTime;
+        var baseFreq = Number(frequencyHz) || 261.63;
+
+        var bodyOsc = ctx.createOscillator();
+        var bodyGain = ctx.createGain();
+        bodyOsc.type = "sine";
+        bodyOsc.frequency.setValueAtTime(baseFreq, now);
+        bodyGain.gain.setValueAtTime(0.0001, now);
+        bodyGain.gain.linearRampToValueAtTime(0.036, now + 0.008);
+        bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
+        bodyOsc.connect(bodyGain);
+        bodyGain.connect(ctx.destination);
+        bodyOsc.start(now);
+        bodyOsc.stop(now + 0.2);
+
+        var knockOsc = ctx.createOscillator();
+        var knockGain = ctx.createGain();
+        knockOsc.type = "triangle";
+        knockOsc.frequency.setValueAtTime(baseFreq * 3.98, now);
+        knockGain.gain.setValueAtTime(0.0001, now);
+        knockGain.gain.linearRampToValueAtTime(0.009, now + 0.003);
+        knockGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.036);
+        knockOsc.connect(knockGain);
+        knockGain.connect(ctx.destination);
+        knockOsc.start(now);
+        knockOsc.stop(now + 0.04);
+        return true;
+      } catch (err) {
+        return false;
+      }
+    },
+
+    playPitchSelect: function (frequencyHz) {
+      if (!this.canPlaySound()) {
+        return false;
+      }
+
+      try {
+        var ctx = this.context;
+        var now = ctx.currentTime;
+        var freq = Number(frequencyHz) || 261.63;
+
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.016, now + 0.005);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+        return true;
+      } catch (err) {
+        return false;
+      }
+    },
+
+    playHeatDetect: function (frequencyHz) {
+      if (!this.canPlaySound()) {
+        return false;
+      }
+
+      try {
+        var ctx = this.context;
+        var now = ctx.currentTime;
+        var baseFreq = Number(frequencyHz) || 261.63;
+        var tones = [baseFreq, baseFreq * 1.5];
+
+        for (var i = 0; i < tones.length; i += 1) {
+          var start = now + i * 0.045;
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = i === 0 ? "sine" : "triangle";
+          osc.frequency.setValueAtTime(tones[i], start);
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(i === 0 ? 0.042 : 0.03, start + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.26);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.28);
+        }
+        return true;
+      } catch (err) {
+        return false;
+      }
+    },
+
+    playHeatHint: function () {
+      if (!this.canPlaySound()) {
+        return false;
+      }
+
+      try {
+        var ctx = this.context;
+        var now = ctx.currentTime;
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(210, now);
+        osc.frequency.exponentialRampToValueAtTime(160, now + 0.095);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.018, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.105);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.11);
+        return true;
+      } catch (err) {
+        return false;
+      }
     }
   };
 

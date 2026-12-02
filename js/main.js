@@ -54,6 +54,7 @@
         menuLevelComplete: document.getElementById("menu-level-complete"),
         menuLevelPlaceholder: document.getElementById("menu-level-placeholder"),
         menuVictory: document.getElementById("menu-victory"),
+        menuPause: document.getElementById("menu-pause"),
         btnPlay: document.getElementById("btn-play"),
         btnHowToPlay: document.getElementById("btn-how-to-play"),
         btnSettings: document.getElementById("btn-settings"),
@@ -82,6 +83,12 @@
         btnVictoryPlayAgain: document.getElementById("btn-victory-play-again"),
         btnVictoryReplay: document.getElementById("btn-victory-replay"),
         btnVictoryMenu: document.getElementById("btn-victory-menu"),
+        pauseKicker: document.getElementById("pause-kicker"),
+        pauseMuteLabel: document.getElementById("pause-mute-label"),
+        btnPauseResume: document.getElementById("btn-pause-resume"),
+        btnPauseRestart: document.getElementById("btn-pause-restart"),
+        btnPauseMute: document.getElementById("btn-pause-mute"),
+        btnPauseMenu: document.getElementById("btn-pause-menu"),
         settingsMuteLabel: document.getElementById("settings-mute-label"),
         settingsAudioDesc: document.getElementById("settings-audio-desc"),
         tutorialTabs: document.querySelectorAll("[data-tutorial-tab]"),
@@ -98,7 +105,17 @@
 
       function handleMuteToggle() {
         Audio.toggleMute();
+        if (!Audio.isMuted()) {
+          Audio.unlock();
+        }
         Game.syncAudioControls();
+        if (
+          Game.getState() === MarimbaGame.Constants.GAME_STATES.PLAYING &&
+          ui.btnMute &&
+          document.activeElement === ui.btnMute
+        ) {
+          ui.btnMute.blur();
+        }
       }
 
       if (ui.btnPlay) {
@@ -160,7 +177,7 @@
 
       if (ui.btnRestart) {
         ui.btnRestart.addEventListener("click", function () {
-          Game.enterGameReady();
+          Game.replayCurrentLevel();
         });
       }
 
@@ -214,6 +231,28 @@
         });
       }
 
+      if (ui.btnPauseResume) {
+        ui.btnPauseResume.addEventListener("click", function () {
+          Game.resumeGame();
+        });
+      }
+
+      if (ui.btnPauseRestart) {
+        ui.btnPauseRestart.addEventListener("click", function () {
+          Game.replayCurrentLevel();
+        });
+      }
+
+      if (ui.btnPauseMute) {
+        ui.btnPauseMute.addEventListener("click", handleMuteToggle);
+      }
+
+      if (ui.btnPauseMenu) {
+        ui.btnPauseMenu.addEventListener("click", function () {
+          Game.showMainMenu();
+        });
+      }
+
       if (ui.btnMute) {
         ui.btnMute.addEventListener("click", handleMuteToggle);
       }
@@ -227,8 +266,14 @@
           if (Game.handleEscape()) {
             event.preventDefault();
           }
+        } else if (event.code === "KeyP" || event.key === "p" || event.key === "P") {
+          if (!event.repeat && Game.togglePause()) {
+            event.preventDefault();
+          }
         } else if (event.key === "m" || event.key === "M") {
-          handleMuteToggle();
+          if (!event.repeat) {
+            handleMuteToggle();
+          }
         }
       });
     },

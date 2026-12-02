@@ -11,6 +11,7 @@
     SETTINGS: "SETTINGS",
     LEVEL_COMPLETE: "LEVEL_COMPLETE",
     LEVEL_PLACEHOLDER: "LEVEL_PLACEHOLDER",
+    PAUSED: "PAUSED",
     VICTORY: "VICTORY"
   });
 
@@ -251,6 +252,11 @@
         return true;
       }
 
+      if (this.state === Constants.GAME_STATES.PAUSED) {
+        this.showMainMenu();
+        return true;
+      }
+
       if (this.state === Constants.GAME_STATES.PLAYING) {
         this.showMainMenu();
         return true;
@@ -259,8 +265,53 @@
       return false;
     },
 
+    pauseGame: function () {
+      if (this.state !== Constants.GAME_STATES.PLAYING) {
+        return false;
+      }
+      if (this.modules && this.modules.Input) {
+        this.modules.Input.reset();
+      }
+      this.activeMenuPanel = MENU_PANELS.PAUSED;
+      this.state = Constants.GAME_STATES.PAUSED;
+      this.syncUi();
+      if (this.ui && this.ui.btnPauseResume && typeof this.ui.btnPauseResume.focus === "function") {
+        this.ui.btnPauseResume.focus();
+      }
+      return true;
+    },
+
+    resumeGame: function () {
+      if (this.state !== Constants.GAME_STATES.PAUSED) {
+        return false;
+      }
+      if (this.modules && this.modules.Input) {
+        this.modules.Input.reset();
+      }
+      if (document.activeElement && typeof document.activeElement.blur === "function") {
+        document.activeElement.blur();
+      }
+      this.activeMenuPanel = MENU_PANELS.NONE;
+      this.state = Constants.GAME_STATES.PLAYING;
+      this.syncUi();
+      return true;
+    },
+
+    togglePause: function () {
+      if (this.state === Constants.GAME_STATES.PLAYING) {
+        return this.pauseGame();
+      }
+      if (this.state === Constants.GAME_STATES.PAUSED) {
+        return this.resumeGame();
+      }
+      return false;
+    },
+
     update: function (deltaMs) {
       var dtMs = deltaMs || 0;
+      if (this.state === Constants.GAME_STATES.PAUSED) {
+        return;
+      }
       this.elapsedMs += dtMs;
 
       if (this.state !== Constants.GAME_STATES.PLAYING || !this.player) {
@@ -368,11 +419,18 @@
         ? input.consumeActions()
         : { pitchIndex: null, pitchDelta: 0, fire: false };
 
+      var audio = this.modules && this.modules.Audio ? this.modules.Audio : null;
+
       var pitchChanged = false;
       if (actions.pitchIndex !== null) {
         pitchChanged = bolometer.setPitchBand(this.player, actions.pitchIndex);
       } else if (actions.pitchDelta !== 0) {
         pitchChanged = bolometer.cyclePitchBand(this.player, actions.pitchDelta);
+      }
+
+      if (pitchChanged && audio && typeof audio.playPitchSelect === "function") {
+        var selectedBand = bolometer.getPitchBand(this.player.pitchIndex);
+        audio.playPitchSelect(selectedBand ? selectedBand.frequencyHz : 261.63);
       }
 
       var inputState = input ? input.getState() : null;
@@ -390,11 +448,14 @@
           if (wave) {
             this.waves.push(wave);
           }
+          if (audio && typeof audio.playStrikeNote === "function") {
+            var strikeBand = bolometer.getPitchBand(strike.pitchIndex);
+            audio.playStrikeNote(strikeBand ? strikeBand.frequencyHz : 261.63);
+          }
         }
       }
 
       var gridForWaves = this.currentLevel && this.currentLevel.grid ? this.currentLevel.grid : [];
-      var audio = this.modules && this.modules.Audio ? this.modules.Audio : null;
       var dampenerChanged = false;
       if (MarimbaGame.Dampeners && this.dampeners && this.dampeners.length > 0) {
         var dampenerResult = MarimbaGame.Dampeners.updateDampeners(
@@ -692,10 +753,20 @@
 
     syncUi: function () {
       this.syncHud();
+      this.syncPausePanel();
       this.syncLevelCompletePanel();
       this.syncMenuOverlay();
       this.syncTutorialPanel();
       this.syncAudioControls();
+    },
+
+    syncPausePanel: function () {
+      if (!this.ui || !this.ui.pauseKicker) {
+        return;
+      }
+      var levelName = this.currentLevel ? this.currentLevel.name : "Resonance Chamber";
+      this.ui.pauseKicker.textContent =
+        "Chamber " + this.currentLevelNumber + " · " + levelName;
     },
 
     syncHud: function () {
@@ -758,7 +829,9 @@
 
       if (this.ui.hudBeatLabel) {
         this.ui.hudBeatLabel.textContent =
-          hasTimingPuzzle && this.state === Constants.GAME_STATES.PLAYING
+          hasTimingPuzzle &&
+          (this.state === Constants.GAME_STATES.PLAYING ||
+            this.state === Constants.GAME_STATES.PAUSED)
             ? "Timing Beat"
             : "Dampener Beat";
       }
@@ -780,6 +853,10 @@
         } else if (this.state === Constants.GAME_STATES.VICTORY) {
           this.ui.hudBeat.textContent = "Harmonic Victory";
           dampOpen = true;
+          dampActive = false;
+        } else if (this.state === Constants.GAME_STATES.PAUSED) {
+          this.ui.hudBeat.textContent = "Paused";
+          dampOpen = false;
           dampActive = false;
         } else if (this.state === Constants.GAME_STATES.PLAYING) {
           if (hasDampeners) {
@@ -848,6 +925,8 @@
         } else if (this.state === Constants.GAME_STATES.VICTORY) {
           statusText = "All Chambers Cleared";
           isComplete = true;
+        } else if (this.state === Constants.GAME_STATES.PAUSED) {
+          statusText = "Paused";
         }
 
         this.ui.hudStatus.textContent = statusText;
@@ -959,6 +1038,7 @@
 
       var showOverlay =
         this.state === Constants.GAME_STATES.TITLE ||
+        this.state === Constants.GAME_STATES.PAUSED ||
         this.state === Constants.GAME_STATES.LEVEL_COMPLETE ||
         this.state === Constants.GAME_STATES.VICTORY;
       this.ui.overlay.classList.toggle("is-hidden", !showOverlay);
@@ -971,6 +1051,9 @@
       }
       if (this.ui.menuSettings) {
         this.ui.menuSettings.hidden = this.activeMenuPanel !== MENU_PANELS.SETTINGS;
+      }
+      if (this.ui.menuPause) {
+        this.ui.menuPause.hidden = this.activeMenuPanel !== MENU_PANELS.PAUSED;
       }
       if (this.ui.menuLevelComplete) {
         this.ui.menuLevelComplete.hidden = this.activeMenuPanel !== MENU_PANELS.LEVEL_COMPLETE;
@@ -1037,6 +1120,14 @@
 
       if (this.ui.btnSettingsMute) {
         this.ui.btnSettingsMute.setAttribute("aria-pressed", String(muted));
+      }
+
+      if (this.ui.btnPauseMute) {
+        this.ui.btnPauseMute.setAttribute("aria-pressed", String(muted));
+      }
+
+      if (this.ui.pauseMuteLabel) {
+        this.ui.pauseMuteLabel.textContent = muted ? "Audio: Off" : "Audio: On";
       }
 
       if (this.ui.settingsMuteLabel) {

@@ -380,6 +380,44 @@
           </div>
         </section>
 
+        <!-- Chamber Paused Overlay Card -->
+        <section
+          id="menu-pause"
+          class="menu-card menu-card--complete menu-card--pause"
+          aria-label="Chamber Paused"
+          hidden
+        >
+          <span id="pause-kicker" class="panel-kicker">Chamber 1 · Resonance Chamber</span>
+
+          <h2 id="pause-title" class="panel-title pause-title">CHAMBER PAUSED</h2>
+          <p id="pause-subtitle" class="complete-subtitle">
+            Chamber playback is paused. Your node progress and position are preserved.
+          </p>
+
+          <div class="complete-actions pause-actions">
+            <button id="btn-pause-resume" type="button" class="menu-btn menu-btn--primary">
+              RESUME
+            </button>
+            <button id="btn-pause-restart" type="button" class="menu-btn menu-btn--secondary">
+              RESTART CHAMBER
+            </button>
+            <button
+              id="btn-pause-mute"
+              type="button"
+              class="menu-btn menu-btn--secondary pause-audio-btn"
+              aria-pressed="false"
+            >
+              <span id="pause-mute-label">Audio: On</span>
+            </button>
+            <button id="btn-pause-menu" type="button" class="menu-btn menu-btn--secondary">
+              MAIN MENU
+            </button>
+          </div>
+          <span class="esc-hint placeholder-esc-hint">
+            Press P to resume · ESC to return to main menu
+          </span>
+        </section>
+
         <!-- Level Complete Overlay Card -->
         <section
           id="menu-level-complete"

@@ -1008,6 +1008,24 @@ body {
   letter-spacing: 0.11em;
 }
 
+.menu-card--pause {
+  border-color: rgba(56, 189, 248, 0.45);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.72), 0 0 32px rgba(56, 189, 248, 0.12);
+}
+
+.pause-title {
+  letter-spacing: 0.09em;
+}
+
+.pause-actions {
+  max-width: 280px;
+}
+
+.pause-audio-btn[aria-pressed="true"] {
+  color: var(--accent-amber);
+  border-color: rgba(245, 158, 11, 0.5);
+}
+
 #controls-hint {
   display: flex;
   flex-wrap: wrap;

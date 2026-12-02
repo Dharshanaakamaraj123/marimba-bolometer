@@ -2191,6 +2191,7 @@
       var inStage = Boolean(
         game &&
         (game.state === Constants.GAME_STATES.PLAYING ||
+          game.state === Constants.GAME_STATES.PAUSED ||
           game.state === Constants.GAME_STATES.LEVEL_COMPLETE ||
           game.state === Constants.GAME_STATES.VICTORY)
       );
