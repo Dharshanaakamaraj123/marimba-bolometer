@@ -41,7 +41,7 @@
     PITCH_BANDS: Object.freeze([
       Object.freeze({ id: 0, label: "Low", note: "C4", frequencyHz: 261.63, color: "#38bdf8" }),
       Object.freeze({ id: 1, label: "Mid-Low", note: "E4", frequencyHz: 329.63, color: "#14b8a6" }),
-      Object.freeze({ id: 2, label: "Mid-High", note: "G4", frequencyHz: 392.0, color: "#f59e0b" }),
+      Object.freeze({ id: 2, label: "Mid", note: "G4", frequencyHz: 392.0, color: "#f59e0b" }),
       Object.freeze({ id: 3, label: "High", note: "B4", frequencyHz: 493.88, color: "#ef4444" })
     ])
   });

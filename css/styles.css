@@ -206,10 +206,15 @@ body {
 }
 
 .menu-card--panel {
-  max-width: 680px;
+  max-width: 720px;
   text-align: left;
   align-items: stretch;
-  gap: 18px;
+  gap: 14px;
+}
+
+.menu-card--tutorial {
+  padding: 22px 24px;
+  max-height: 100%;
 }
 
 .menu-card--narrow {
@@ -360,6 +365,222 @@ body {
 .panel-header {
   border-bottom: 1px solid rgba(40, 51, 77, 0.8);
   padding-bottom: 10px;
+}
+
+.panel-header--tutorial {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tutorial-counter {
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-amber);
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  border-radius: 999px;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+
+.tutorial-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tutorial-tab {
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: rgba(7, 9, 15, 0.55);
+  border: 1px solid rgba(40, 51, 77, 0.85);
+  border-radius: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+  text-align: center;
+  transition: color 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.tutorial-tab:hover {
+  color: var(--text-primary);
+  border-color: rgba(114, 142, 196, 0.7);
+}
+
+.tutorial-tab.is-active {
+  color: var(--text-primary);
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.65);
+}
+
+.tutorial-tab:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
+.tutorial-body {
+  min-height: 235px;
+  display: flex;
+  flex-direction: column;
+}
+
+.tutorial-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: panelFadeIn 0.18s ease-out;
+}
+
+.tutorial-step[hidden] {
+  display: none;
+}
+
+.tutorial-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tutorial-copy {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.48;
+  color: var(--text-muted);
+}
+
+.tutorial-copy strong {
+  color: var(--text-primary);
+}
+
+.tutorial-note {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(40, 51, 77, 0.7);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.feedback-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.feedback-item {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(12, 17, 29, 0.72);
+  border: 1px solid rgba(40, 51, 77, 0.75);
+}
+
+.feedback-item p {
+  margin: 6px 0 0;
+  font-size: 0.81rem;
+  line-height: 1.42;
+  color: var(--text-muted);
+}
+
+.feedback-badge {
+  display: inline-block;
+  font-size: 0.71rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.feedback-item--hint .feedback-badge {
+  color: var(--accent-cyan);
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.feedback-item--lock .feedback-badge {
+  color: var(--accent-amber);
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.38);
+}
+
+.pitch-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pitch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(7, 9, 15, 0.62);
+  border: 1px solid rgba(40, 51, 77, 0.8);
+  border-top-width: 3px;
+}
+
+.pitch-card strong {
+  font-size: 0.98rem;
+  color: var(--text-primary);
+}
+
+.pitch-card p {
+  margin: 0;
+  font-size: 0.79rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.pitch-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.7rem;
+}
+
+.pitch-key {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.08);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.pitch-note {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.pitch-card--low { border-top-color: var(--accent-cyan); }
+.pitch-card--midlow { border-top-color: var(--accent-teal); }
+.pitch-card--mid { border-top-color: var(--accent-amber); }
+.pitch-card--high { border-top-color: var(--accent-heat); }
+
+.panel-footer--tutorial {
+  flex-wrap: wrap;
+}
+
+.tutorial-nav,
+.tutorial-close-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.menu-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
 
 .panel-kicker {
@@ -562,8 +783,19 @@ body {
     padding: 20px 16px;
   }
 
-  .howto-grid {
+  .howto-grid,
+  .tutorial-cards,
+  .feedback-grid {
     grid-template-columns: 1fr;
+  }
+
+  .tutorial-tabs,
+  .pitch-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tutorial-body {
+    min-height: 0;
   }
 
   .hud-pill {

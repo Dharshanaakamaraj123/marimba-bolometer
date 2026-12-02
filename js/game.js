@@ -11,16 +11,20 @@
     SETTINGS: "SETTINGS"
   });
 
+  var TUTORIAL_STEP_COUNT = 4;
+
   var GameModule = {
     initialized: false,
     state: Constants.GAME_STATES.BOOT,
     activeMenuPanel: MENU_PANELS.MAIN,
+    tutorialStepIndex: 0,
     currentLevelNumber: 1,
     elapsedMs: 0,
     modules: null,
     ui: null,
 
     MENU_PANELS: MENU_PANELS,
+    TUTORIAL_STEP_COUNT: TUTORIAL_STEP_COUNT,
 
     init: function (config) {
       this.modules = config.modules;
@@ -51,7 +55,20 @@
         this.state = Constants.GAME_STATES.TITLE;
       }
       this.activeMenuPanel = panelName;
+      if (panelName === MENU_PANELS.HOW_TO_PLAY) {
+        this.tutorialStepIndex = 0;
+      }
       this.syncUi();
+    },
+
+    setTutorialStep: function (stepIndex) {
+      var clamped = Math.max(0, Math.min(TUTORIAL_STEP_COUNT - 1, Number(stepIndex) || 0));
+      this.tutorialStepIndex = clamped;
+      this.syncTutorialPanel();
+    },
+
+    stepTutorial: function (delta) {
+      this.setTutorialStep(this.tutorialStepIndex + delta);
     },
 
     enterGameReady: function () {
@@ -94,6 +111,7 @@
     syncUi: function () {
       this.syncHud();
       this.syncMenuOverlay();
+      this.syncTutorialPanel();
       this.syncAudioControls();
     },
 
@@ -147,6 +165,45 @@
       }
       if (this.ui.menuSettings) {
         this.ui.menuSettings.hidden = this.activeMenuPanel !== MENU_PANELS.SETTINGS;
+      }
+    },
+
+    syncTutorialPanel: function () {
+      if (!this.ui) {
+        return;
+      }
+
+      var stepIndex = this.tutorialStepIndex;
+
+      if (this.ui.tutorialTabs) {
+        for (var i = 0; i < this.ui.tutorialTabs.length; i += 1) {
+          var tab = this.ui.tutorialTabs[i];
+          var tabIdx = Number(tab.getAttribute("data-tutorial-tab"));
+          var isCurrent = tabIdx === stepIndex;
+          tab.classList.toggle("is-active", isCurrent);
+          tab.setAttribute("aria-selected", String(isCurrent));
+        }
+      }
+
+      if (this.ui.tutorialSteps) {
+        for (var j = 0; j < this.ui.tutorialSteps.length; j += 1) {
+          var panel = this.ui.tutorialSteps[j];
+          var panelIdx = Number(panel.getAttribute("data-tutorial-step"));
+          panel.hidden = panelIdx !== stepIndex;
+        }
+      }
+
+      if (this.ui.tutorialStepCounter) {
+        this.ui.tutorialStepCounter.textContent =
+          "Step " + (stepIndex + 1) + " of " + TUTORIAL_STEP_COUNT;
+      }
+
+      if (this.ui.btnTutorialPrev) {
+        this.ui.btnTutorialPrev.disabled = stepIndex <= 0;
+      }
+
+      if (this.ui.btnTutorialNext) {
+        this.ui.btnTutorialNext.disabled = stepIndex >= TUTORIAL_STEP_COUNT - 1;
       }
     },
 

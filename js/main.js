@@ -53,7 +53,12 @@
         btnSettingsClose: document.getElementById("btn-settings-close"),
         btnSettingsMute: document.getElementById("btn-settings-mute"),
         settingsMuteLabel: document.getElementById("settings-mute-label"),
-        settingsAudioDesc: document.getElementById("settings-audio-desc")
+        settingsAudioDesc: document.getElementById("settings-audio-desc"),
+        tutorialTabs: document.querySelectorAll("[data-tutorial-tab]"),
+        tutorialSteps: document.querySelectorAll("[data-tutorial-step]"),
+        tutorialStepCounter: document.getElementById("tutorial-step-counter"),
+        btnTutorialPrev: document.getElementById("btn-tutorial-prev"),
+        btnTutorialNext: document.getElementById("btn-tutorial-next")
       };
     },
 
@@ -87,6 +92,27 @@
       if (ui.btnHowToClose) {
         ui.btnHowToClose.addEventListener("click", function () {
           Game.openMenuPanel(Game.MENU_PANELS.MAIN);
+        });
+      }
+
+      if (ui.tutorialTabs) {
+        for (var i = 0; i < ui.tutorialTabs.length; i += 1) {
+          ui.tutorialTabs[i].addEventListener("click", function () {
+            var idx = Number(this.getAttribute("data-tutorial-tab"));
+            Game.setTutorialStep(idx);
+          });
+        }
+      }
+
+      if (ui.btnTutorialPrev) {
+        ui.btnTutorialPrev.addEventListener("click", function () {
+          Game.stepTutorial(-1);
+        });
+      }
+
+      if (ui.btnTutorialNext) {
+        ui.btnTutorialNext.addEventListener("click", function () {
+          Game.stepTutorial(1);
         });
       }
 
