@@ -36,6 +36,7 @@
         canvas: document.getElementById("game-canvas"),
         hudLevel: document.getElementById("hud-level"),
         hudHeat: document.getElementById("hud-heat"),
+        hudHeatLabel: document.getElementById("hud-heat-label"),
         hudHeatPill: document.getElementById("hud-heat-pill"),
         hudPitch: document.getElementById("hud-pitch"),
         hudPitchBars: document.querySelectorAll("[data-pitch-bar]"),
@@ -58,6 +59,8 @@
         btnSettingsMute: document.getElementById("btn-settings-mute"),
         completeKicker: document.getElementById("complete-kicker"),
         completeTitle: document.getElementById("complete-title"),
+        completeSubtitle: document.getElementById("complete-subtitle"),
+        completeHeatLabel: document.getElementById("complete-heat-label"),
         completeHeatValue: document.getElementById("complete-heat-value"),
         completeTimeValue: document.getElementById("complete-time-value"),
         completeFallsValue: document.getElementById("complete-falls-value"),
@@ -171,7 +174,6 @@
 
       if (ui.btnPlaceholderReplay) {
         ui.btnPlaceholderReplay.addEventListener("click", function () {
-          Game.currentLevelNumber = 1;
           Game.enterGameReady();
         });
       }

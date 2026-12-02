@@ -803,22 +803,36 @@
       var borderColor = "rgba(20, 184, 166, 0.72)";
       var textColor = "#5eead4";
 
+      var progress = typeof game.getHeatProgress === "function"
+        ? game.getHeatProgress()
+        : { detected: 0, total: 4, kind: "heat" };
+      var isSensorNet = progress.kind === "sensor";
+
       if (game.exitUnlockFlashMs > 0) {
-        bannerText = "ALL 4 HEAT SOURCES DETECTED · EXIT UNLOCKED";
+        bannerText = isSensorNet
+          ? "ALL " + progress.total + " SENSORS ACTIVATED · EXIT UNLOCKED"
+          : "ALL " + progress.total + " HEAT SOURCES DETECTED · EXIT UNLOCKED";
         alpha = Math.min(1, game.exitUnlockFlashMs / 500);
       } else if (game.lockedExitNoticeMs > 0) {
-        var progress = typeof game.getHeatProgress === "function"
-          ? game.getHeatProgress()
-          : { detected: 0, total: 4 };
-        bannerText = progress.total > 0
-          ? "EXIT LOCKED · DETECT ALL " +
-            progress.total +
-            " HEAT SOURCES (" +
-            progress.detected +
-            "/" +
-            progress.total +
-            ")"
-          : "EXIT SEALED · SENSOR NETWORKS PENDING NEXT PHASE";
+        if (progress.total > 0) {
+          bannerText = isSensorNet
+            ? "EXIT LOCKED · ACTIVATE ALL " +
+              progress.total +
+              " SENSORS (" +
+              progress.detected +
+              "/" +
+              progress.total +
+              ")"
+            : "EXIT LOCKED · DETECT ALL " +
+              progress.total +
+              " HEAT SOURCES (" +
+              progress.detected +
+              "/" +
+              progress.total +
+              ")";
+        } else {
+          bannerText = "EXIT SEALED · SENSOR NETWORKS PENDING NEXT PHASE";
+        }
         alpha = Math.min(1, game.lockedExitNoticeMs / 350);
         borderColor = "rgba(239, 68, 68, 0.72)";
         textColor = "#fca5a5";
@@ -918,6 +932,10 @@
         this.renderHeatSources(game.heatSources, game.elapsedMs);
       }
 
+      if (game.sensors && game.sensors.length > 0) {
+        this.renderSensorNetwork(game.sensors, game.exitPos, game.exitUnlocked, game.elapsedMs);
+      }
+
       if (game.waves && game.waves.length > 0) {
         this.renderBolometerWaves(game.waves);
       }
@@ -934,6 +952,209 @@
       this.renderViewportVignette();
       this.renderChamberHeader(game.currentLevelNumber, levelName, hasGrid, levelInfo);
       this.renderExitStatusBanner(game);
+    },
+
+    renderSensorNetwork: function (sensors, exitPos, exitUnlocked, elapsedMs) {
+      var ctx = this.ctx;
+      var bolometer = MarimbaGame.Bolometer;
+      var time = elapsedMs || 0;
+
+      // 1. Render network conduit links between connected sensor nodes (and toward exit)
+      ctx.save();
+      for (var i = 0; i < sensors.length; i += 1) {
+        var srcNode = sensors[i];
+        var links = srcNode.links || [];
+        for (var l = 0; l < links.length; l += 1) {
+          var targetNode = sensors[links[l]];
+          if (!targetNode) {
+            continue;
+          }
+          var bothActive = srcNode.activated && targetNode.activated;
+          var oneActive = srcNode.activated || targetNode.activated;
+          ctx.beginPath();
+          ctx.moveTo(srcNode.x, srcNode.y);
+          ctx.lineTo(targetNode.x, targetNode.y);
+          if (bothActive) {
+            ctx.setLineDash([]);
+            ctx.strokeStyle = "rgba(20, 184, 166, 0.65)";
+            ctx.lineWidth = 2.2;
+            ctx.stroke();
+
+            var flowT = (time * 0.0009 + i * 0.25) % 1;
+            var px = srcNode.x + (targetNode.x - srcNode.x) * flowT;
+            var py = srcNode.y + (targetNode.y - srcNode.y) * flowT;
+            ctx.fillStyle = "#5eead4";
+            ctx.beginPath();
+            ctx.arc(px, py, 2.6, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (oneActive) {
+            ctx.setLineDash([6, 6]);
+            ctx.strokeStyle = "rgba(245, 158, 11, 0.36)";
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+          } else {
+            ctx.setLineDash([4, 6]);
+            ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        }
+      }
+
+      if (exitPos && sensors.length > 0) {
+        for (var e = Math.max(0, sensors.length - 2); e < sensors.length; e += 1) {
+          var term = sensors[e];
+          ctx.beginPath();
+          ctx.moveTo(term.x, term.y);
+          ctx.lineTo(exitPos.x, exitPos.y);
+          if (exitUnlocked) {
+            ctx.setLineDash([]);
+            ctx.strokeStyle = "rgba(94, 234, 212, 0.72)";
+            ctx.lineWidth = 2;
+          } else {
+            ctx.setLineDash([4, 6]);
+            ctx.strokeStyle = term.activated
+              ? "rgba(245, 158, 11, 0.35)"
+              : "rgba(148, 163, 184, 0.14)";
+            ctx.lineWidth = 1.2;
+          }
+          ctx.stroke();
+        }
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // 2. Render each sensor pylon with its pitch ring, activation glow, or mismatch feedback
+      for (var s = 0; s < sensors.length; s += 1) {
+        var sensor = sensors[s];
+        var band = bolometer
+          ? bolometer.getPitchBand(sensor.pitchIndex)
+          : Constants.PITCH_BANDS[0];
+        var pulse = 0.5 + 0.5 * Math.sin(time * 0.0045 + s * 1.2);
+
+        ctx.save();
+
+        if (sensor.activated) {
+          var flashMax = Constants.BOLOMETER.SENSOR_ACTIVATE_FLASH_MS || 1200;
+          var flashRatio = sensor.activateFlashMs > 0
+            ? Math.min(1, sensor.activateFlashMs / flashMax)
+            : 0;
+          var auraRadius = 30 + pulse * 5 + flashRatio * 12;
+
+          var aura = ctx.createRadialGradient(
+            sensor.x,
+            sensor.y,
+            2,
+            sensor.x,
+            sensor.y,
+            auraRadius
+          );
+          aura.addColorStop(0, "rgba(255, 248, 235, 0.95)");
+          aura.addColorStop(0.32, band.color);
+          aura.addColorStop(0.7, "rgba(20, 184, 166, 0.2)");
+          aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+          ctx.fillStyle = aura;
+          ctx.beginPath();
+          ctx.arc(sensor.x, sensor.y, auraRadius, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (flashRatio > 0) {
+            ctx.strokeStyle = band.color;
+            ctx.globalAlpha = flashRatio * 0.8;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.arc(
+              sensor.x,
+              sensor.y,
+              sensor.radius + 8 + (1 - flashRatio) * 32,
+              0,
+              Math.PI * 2
+            );
+            ctx.stroke();
+          }
+
+          ctx.globalAlpha = 0.95;
+          ctx.fillStyle = "#0f172a";
+          ctx.strokeStyle = band.color;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(sensor.x, sensor.y, sensor.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#fff7ed";
+          ctx.beginPath();
+          ctx.arc(sensor.x, sensor.y, 6, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          var mismatchMax = Constants.BOLOMETER.SENSOR_MISMATCH_MS || 900;
+          var mismatchRatio = sensor.mismatchTimerMs > 0
+            ? Math.min(1, sensor.mismatchTimerMs / mismatchMax)
+            : 0;
+
+          // Dormant sensor pylon base
+          ctx.fillStyle = "rgba(10, 15, 28, 0.92)";
+          ctx.strokeStyle = mismatchRatio > 0 ? "#ef4444" : band.color;
+          ctx.globalAlpha = mismatchRatio > 0 ? 0.9 : 0.6 + pulse * 0.2;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(sensor.x, sensor.y, sensor.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Inner dormant socket core
+          ctx.fillStyle = band.color;
+          ctx.globalAlpha = 0.28 + pulse * 0.16;
+          ctx.beginPath();
+          ctx.arc(sensor.x, sensor.y, 5, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Expanding crimson mismatch ripple on wrong-pitch strike
+          if (mismatchRatio > 0) {
+            ctx.strokeStyle = "rgba(239, 68, 68, " + (mismatchRatio * 0.85).toFixed(3) + ")";
+            ctx.globalAlpha = 1;
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 3]);
+            ctx.beginPath();
+            ctx.arc(
+              sensor.x,
+              sensor.y,
+              sensor.radius + 4 + (1 - mismatchRatio) * 16,
+              0,
+              Math.PI * 2
+            );
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+        }
+
+        // Pitch note badge below sensor node (or mismatch label when wrong pitch hits)
+        ctx.globalAlpha = 1;
+        ctx.font = "700 9px 'Segoe UI', system-ui, sans-serif";
+        var showMismatch = !sensor.activated && sensor.mismatchTimerMs > 0;
+        var tagText = showMismatch ? "MISMATCH" : band.note;
+        var tagW = ctx.measureText(tagText).width + 8;
+        var tagX = sensor.x - tagW * 0.5;
+        var tagY = sensor.y + sensor.radius + 3;
+
+        ctx.fillStyle = "rgba(7, 10, 18, 0.88)";
+        ctx.strokeStyle = showMismatch
+          ? "rgba(239, 68, 68, 0.85)"
+          : (sensor.activated ? band.color : "rgba(148, 163, 184, 0.45)");
+        ctx.lineWidth = 1;
+        ctx.fillRect(tagX, tagY, tagW, 12);
+        ctx.strokeRect(tagX + 0.5, tagY + 0.5, tagW - 1, 11);
+
+        ctx.fillStyle = showMismatch
+          ? "#fca5a5"
+          : (sensor.activated ? "#f8fafc" : band.color);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(tagText, sensor.x, tagY + 6.5);
+
+        ctx.restore();
+      }
     },
 
     renderHeatSources: function (heatSources, elapsedMs) {

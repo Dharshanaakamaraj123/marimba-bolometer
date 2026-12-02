@@ -51,6 +51,7 @@
         halfAngle: Constants.BOLOMETER.WAVE_CONE_HALF_ANGLE,
         rayLimits: [],
         hitSourceIds: {},
+        hitSensorIds: {},
         active: true
       };
     },
@@ -71,6 +72,27 @@
         hintTimerMs: 0,
         detectFlashMs: 0,
         lastHintPitchIndex: null,
+        lastFeedbackType: null
+      };
+    },
+
+    createSensor: function (col, row, pitchIndex, id, links) {
+      var size = Constants.TILE_SIZE;
+      var c = col || 0;
+      var r = row || 0;
+      return {
+        id: typeof id === "number" ? id : c + "_" + r,
+        col: c,
+        row: r,
+        x: c * size + size * 0.5,
+        y: r * size + size * 0.5,
+        radius: Constants.BOLOMETER.HEAT_SOURCE_RADIUS,
+        pitchIndex: pitchIndex || 0,
+        links: Array.isArray(links) ? links.slice() : [],
+        activated: false,
+        mismatchTimerMs: 0,
+        activateFlashMs: 0,
+        lastMismatchPitchIndex: null,
         lastFeedbackType: null
       };
     },
@@ -656,6 +678,29 @@
       return false;
     },
 
+    evaluateWaveTargetContact: function (wave, target, hitMap, grid) {
+      if (!wave || !target || !hitMap || hitMap[target.id]) {
+        return false;
+      }
+
+      var coneCheck = this.isSourceWithinWaveCone(wave, target);
+      if (!coneCheck.inCone) {
+        return false;
+      }
+
+      var dist = coneCheck.dist;
+      var wavefrontReached =
+        wave.radius >= dist - target.radius &&
+        wave.prevRadius <= dist + target.radius;
+
+      if (!wavefrontReached) {
+        return false;
+      }
+
+      hitMap[target.id] = true;
+      return this.hasWaveSourceLineOfSight(wave, target, grid);
+    },
+
     evaluateWaveHeatDetection: function (wave, heatSources, grid) {
       var newlyDetected = false;
       if (!wave || !heatSources || heatSources.length === 0) {
@@ -664,27 +709,7 @@
 
       for (var i = 0; i < heatSources.length; i += 1) {
         var source = heatSources[i];
-        if (wave.hitSourceIds[source.id]) {
-          continue;
-        }
-
-        var coneCheck = this.isSourceWithinWaveCone(wave, source);
-        if (!coneCheck.inCone) {
-          continue;
-        }
-
-        var dist = coneCheck.dist;
-        var wavefrontReached =
-          wave.radius >= dist - source.radius &&
-          wave.prevRadius <= dist + source.radius;
-
-        if (!wavefrontReached) {
-          continue;
-        }
-
-        wave.hitSourceIds[source.id] = true;
-
-        if (!this.hasWaveSourceLineOfSight(wave, source, grid)) {
+        if (!this.evaluateWaveTargetContact(wave, source, wave.hitSourceIds, grid)) {
           continue;
         }
 
@@ -706,7 +731,7 @@
       return newlyDetected;
     },
 
-    updateWaves: function (waves, heatSources, grid, deltaMs) {
+    updateWaves: function (waves, heatSources, grid, deltaMs, sensors, audio) {
       if (!waves || waves.length === 0) {
         return false;
       }
@@ -726,6 +751,13 @@
         wave.radius = Math.min(rangeLimit, wave.radius + wave.speed * dtSec);
 
         if (this.evaluateWaveHeatDetection(wave, heatSources, grid)) {
+          anyNewlyDetected = true;
+        }
+        if (
+          sensors &&
+          sensors.length > 0 &&
+          SensorNetworkModule.evaluateWave(wave, sensors, grid, audio)
+        ) {
           anyNewlyDetected = true;
         }
 
@@ -863,9 +895,102 @@
     }
   };
 
+  var SensorNetworkModule = {
+    createFromList: function (sensorDefs) {
+      var list = [];
+      if (!sensorDefs || sensorDefs.length === 0) {
+        return list;
+      }
+      for (var i = 0; i < sensorDefs.length; i += 1) {
+        var def = sensorDefs[i];
+        list.push(
+          EntitiesModule.createSensor(def.col, def.row, def.pitchIndex, i, def.links)
+        );
+      }
+      return list;
+    },
+
+    getProgress: function (sensors) {
+      var total = sensors ? sensors.length : 0;
+      var active = 0;
+      for (var i = 0; i < total; i += 1) {
+        if (sensors[i].activated) {
+          active += 1;
+        }
+      }
+      return {
+        active: active,
+        total: total
+      };
+    },
+
+    isNetworkComplete: function (sensors) {
+      var progress = this.getProgress(sensors);
+      return progress.total > 0 && progress.active >= progress.total;
+    },
+
+    evaluateWave: function (wave, sensors, grid, audio) {
+      var newlyActivated = false;
+      if (!wave || !sensors || sensors.length === 0) {
+        return false;
+      }
+
+      if (!wave.hitSensorIds) {
+        wave.hitSensorIds = {};
+      }
+
+      for (var i = 0; i < sensors.length; i += 1) {
+        var sensor = sensors[i];
+        if (!BolometerModule.evaluateWaveTargetContact(wave, sensor, wave.hitSensorIds, grid)) {
+          continue;
+        }
+
+        if (wave.pitchIndex === sensor.pitchIndex) {
+          if (!sensor.activated) {
+            newlyActivated = true;
+            if (audio && typeof audio.playSensorActivate === "function") {
+              var band = BolometerModule.getPitchBand(sensor.pitchIndex);
+              audio.playSensorActivate(band ? band.frequencyHz : 329.63);
+            }
+          }
+          sensor.activated = true;
+          sensor.activateFlashMs = Constants.BOLOMETER.SENSOR_ACTIVATE_FLASH_MS || 1200;
+          sensor.mismatchTimerMs = 0;
+          sensor.lastFeedbackType = "activate";
+        } else if (!sensor.activated) {
+          sensor.mismatchTimerMs = Constants.BOLOMETER.SENSOR_MISMATCH_MS || 900;
+          sensor.lastMismatchPitchIndex = wave.pitchIndex;
+          sensor.lastFeedbackType = "mismatch";
+          if (audio && typeof audio.playSensorMismatch === "function") {
+            audio.playSensorMismatch();
+          }
+        }
+      }
+
+      return newlyActivated;
+    },
+
+    tickSensors: function (sensors, deltaMs) {
+      if (!sensors) {
+        return;
+      }
+      var dt = Math.max(0, deltaMs || 0);
+      for (var i = 0; i < sensors.length; i += 1) {
+        var sensor = sensors[i];
+        if (sensor.mismatchTimerMs > 0) {
+          sensor.mismatchTimerMs = Math.max(0, sensor.mismatchTimerMs - dt);
+        }
+        if (sensor.activateFlashMs > 0) {
+          sensor.activateFlashMs = Math.max(0, sensor.activateFlashMs - dt);
+        }
+      }
+    }
+  };
+
   MarimbaGame.Entities = EntitiesModule;
   MarimbaGame.Collision = CollisionModule;
   MarimbaGame.Camera = CameraModule;
   MarimbaGame.Bolometer = BolometerModule;
   MarimbaGame.UnstableTiles = UnstableTilesModule;
+  MarimbaGame.SensorNetwork = SensorNetworkModule;
 })(window);

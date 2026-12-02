@@ -90,7 +90,15 @@
       bpm: 96,
       theme: "fragile-keys",
       grid: parseGrid(LEVEL_2_LAYOUT),
-      heatSources: []
+      heatSources: [],
+      sensors: [
+        { col: 2, row: 2, pitchIndex: 0, links: [1] },
+        { col: 9, row: 2, pitchIndex: 1, links: [2] },
+        { col: 13, row: 6, pitchIndex: 2, links: [3, 4] },
+        { col: 16, row: 10, pitchIndex: 3, links: [5] },
+        { col: 23, row: 2, pitchIndex: 0, links: [5] },
+        { col: 23, row: 10, pitchIndex: 1, links: [] }
+      ]
     },
     { id: 3, name: "Off-Beat Mutes", bpm: 100, grid: [], heatSources: [] },
     { id: 4, name: "Syncopated Bridges", bpm: 108, grid: [], heatSources: [] },
@@ -164,6 +172,25 @@
         var def = level.heatSources[i];
         list.push(
           Entities.createHeatSource(def.col, def.row, def.pitchIndex, i)
+        );
+      }
+      return list;
+    },
+
+    getSensors: function (level) {
+      if (!level || !level.sensors || level.sensors.length === 0) {
+        return [];
+      }
+      if (MarimbaGame.SensorNetwork && typeof MarimbaGame.SensorNetwork.createFromList === "function") {
+        return MarimbaGame.SensorNetwork.createFromList(level.sensors);
+      }
+
+      var Entities = MarimbaGame.Entities;
+      var list = [];
+      for (var i = 0; i < level.sensors.length; i += 1) {
+        var def = level.sensors[i];
+        list.push(
+          Entities.createSensor(def.col, def.row, def.pitchIndex, i, def.links)
         );
       }
       return list;

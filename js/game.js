@@ -49,6 +49,7 @@
     camera: null,
     waves: [],
     heatSources: [],
+    sensors: [],
     unstableTiles: [],
     unstableTileMap: {},
     exitPos: null,
@@ -169,6 +170,10 @@
       this.heatSources =
         Levels && typeof Levels.getHeatSources === "function"
           ? Levels.getHeatSources(this.currentLevel)
+          : [];
+      this.sensors =
+        Levels && typeof Levels.getSensors === "function"
+          ? Levels.getSensors(this.currentLevel)
           : [];
       this.unstableTiles =
         Levels && typeof Levels.getUnstableTiles === "function"
@@ -326,12 +331,23 @@
       }
 
       var gridForWaves = this.currentLevel && this.currentLevel.grid ? this.currentLevel.grid : [];
+      var audio = this.modules && this.modules.Audio ? this.modules.Audio : null;
       var newlyDetected = false;
       if (typeof bolometer.updateWaves === "function") {
-        newlyDetected = bolometer.updateWaves(this.waves, this.heatSources, gridForWaves, deltaMs);
+        newlyDetected = bolometer.updateWaves(
+          this.waves,
+          this.heatSources,
+          gridForWaves,
+          deltaMs,
+          this.sensors,
+          audio
+        );
       }
       if (typeof bolometer.tickHeatSources === "function") {
         bolometer.tickHeatSources(this.heatSources, deltaMs);
+      }
+      if (MarimbaGame.SensorNetwork && typeof MarimbaGame.SensorNetwork.tickSensors === "function") {
+        MarimbaGame.SensorNetwork.tickSensors(this.sensors, deltaMs);
       }
 
       if (newlyDetected) {
@@ -344,6 +360,15 @@
     },
 
     getHeatProgress: function () {
+      if (this.sensors && this.sensors.length > 0 && MarimbaGame.SensorNetwork) {
+        var sensorProgress = MarimbaGame.SensorNetwork.getProgress(this.sensors);
+        return {
+          detected: sensorProgress.active,
+          total: sensorProgress.total,
+          kind: "sensor"
+        };
+      }
+
       var total = this.heatSources ? this.heatSources.length : 0;
       var detected = 0;
       for (var i = 0; i < total; i += 1) {
@@ -353,7 +378,8 @@
       }
       return {
         detected: detected,
-        total: total
+        total: total,
+        kind: "heat"
       };
     },
 
@@ -401,6 +427,7 @@
         levelName: this.currentLevel ? this.currentLevel.name : "Chamber " + this.currentLevelNumber,
         detectedCount: progress.detected,
         totalCount: progress.total,
+        objectiveKind: progress.kind,
         elapsedMs: this.chamberElapsedMs,
         fallCount: this.fallCount
       };
@@ -558,6 +585,10 @@
         this.ui.hudLevel.textContent =
           this.currentLevelNumber + " / " + Constants.TOTAL_LEVELS;
       }
+      if (this.ui.hudHeatLabel) {
+        this.ui.hudHeatLabel.textContent =
+          progress.kind === "sensor" ? "Sensor Network" : "Heat Sources";
+      }
       if (this.ui.hudHeat) {
         this.ui.hudHeat.textContent = progress.detected + " / " + progress.total;
       }
@@ -635,6 +666,7 @@
         levelName: this.currentLevel ? this.currentLevel.name : "Resonance Chamber",
         detectedCount: this.getHeatProgress().detected,
         totalCount: this.getHeatProgress().total,
+        objectiveKind: this.getHeatProgress().kind,
         elapsedMs: this.chamberElapsedMs,
         fallCount: this.fallCount
       };
@@ -646,8 +678,21 @@
       if (this.ui.completeTitle) {
         this.ui.completeTitle.textContent = "LEVEL " + stats.levelNumber + " COMPLETE";
       }
+      if (this.ui.completeSubtitle) {
+        this.ui.completeSubtitle.textContent =
+          stats.objectiveKind === "sensor"
+            ? "All network sensors activated and the chamber exit was unlocked."
+            : "All hidden heat sources resonated and the chamber exit was unlocked.";
+      }
+      if (this.ui.completeHeatLabel) {
+        this.ui.completeHeatLabel.textContent =
+          stats.objectiveKind === "sensor" ? "Sensors" : "Heat Sources";
+      }
       if (this.ui.completeHeatValue) {
         this.ui.completeHeatValue.textContent = stats.detectedCount + " / " + stats.totalCount;
+      }
+      if (this.ui.btnPlaceholderReplay) {
+        this.ui.btnPlaceholderReplay.textContent = "REPLAY CHAMBER " + stats.levelNumber;
       }
       if (this.ui.completeTimeValue) {
         this.ui.completeTimeValue.textContent = formatDurationSec(stats.elapsedMs);
