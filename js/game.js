@@ -13,6 +13,19 @@
 
   var TUTORIAL_STEP_COUNT = 4;
 
+  function resolveFacingDirection(dx, dy) {
+    if (Math.abs(dx) > Math.abs(dy)) {
+      return dx >= 0 ? "right" : "left";
+    }
+    if (Math.abs(dy) > Math.abs(dx)) {
+      return dy >= 0 ? "down" : "up";
+    }
+    if (dx !== 0 && dy !== 0) {
+      return (dy < 0 ? "up-" : "down-") + (dx > 0 ? "right" : "left");
+    }
+    return "right";
+  }
+
   var GameModule = {
     initialized: false,
     state: Constants.GAME_STATES.BOOT,
@@ -20,6 +33,7 @@
     tutorialStepIndex: 0,
     currentLevelNumber: 1,
     elapsedMs: 0,
+    player: null,
     modules: null,
     ui: null,
 
@@ -47,6 +61,9 @@
     showMainMenu: function () {
       this.state = Constants.GAME_STATES.TITLE;
       this.activeMenuPanel = MENU_PANELS.MAIN;
+      if (this.modules && this.modules.Input) {
+        this.modules.Input.reset();
+      }
       this.syncUi();
     },
 
@@ -75,6 +92,15 @@
       if (this.modules && this.modules.Audio) {
         this.modules.Audio.unlock();
       }
+      if (this.modules && this.modules.Input) {
+        this.modules.Input.reset();
+      }
+      if (this.modules && this.modules.Entities) {
+        this.player = this.modules.Entities.createPlayer(
+          Constants.CANVAS_WIDTH * 0.5,
+          Constants.CANVAS_HEIGHT * 0.5
+        );
+      }
       this.activeMenuPanel = MENU_PANELS.NONE;
       this.state = Constants.GAME_STATES.PLAYING;
       this.syncUi();
@@ -99,7 +125,48 @@
     },
 
     update: function (deltaMs) {
-      this.elapsedMs += deltaMs || 0;
+      var dtMs = deltaMs || 0;
+      this.elapsedMs += dtMs;
+
+      if (this.state !== Constants.GAME_STATES.PLAYING || !this.player) {
+        return;
+      }
+
+      this.updatePlayer(dtMs);
+    },
+
+    updatePlayer: function (deltaMs) {
+      var input = this.modules && this.modules.Input ? this.modules.Input : null;
+      var move = input ? input.getMovementVector() : { x: 0, y: 0 };
+      var dtSec = deltaMs / 1000;
+      var player = this.player;
+
+      var moveMag = Math.hypot(move.x, move.y);
+      var dirX = moveMag > 0 ? move.x / moveMag : 0;
+      var dirY = moveMag > 0 ? move.y / moveMag : 0;
+
+      player.vx = dirX * player.speed;
+      player.vy = dirY * player.speed;
+
+      var minX = Constants.PLAYER.CHAMBER_PADDING + player.radius;
+      var maxX = Constants.CANVAS_WIDTH - Constants.PLAYER.CHAMBER_PADDING - player.radius;
+      var minY = Constants.PLAYER.CHAMBER_PADDING + player.radius;
+      var maxY = Constants.CANVAS_HEIGHT - Constants.PLAYER.CHAMBER_PADDING - player.radius;
+
+      player.x = Math.max(minX, Math.min(maxX, player.x + player.vx * dtSec));
+      player.y = Math.max(minY, Math.min(maxY, player.y + player.vy * dtSec));
+
+      if (moveMag > 0) {
+        player.isMoving = true;
+        player.animState = "walk";
+        player.facingAngle = Math.atan2(dirY, dirX);
+        player.facingDirection = resolveFacingDirection(dirX, dirY);
+        player.walkTime += deltaMs * Constants.PLAYER.WALK_ANIM_SPEED;
+      } else {
+        player.isMoving = false;
+        player.animState = "idle";
+        player.idleTime += deltaMs * Constants.PLAYER.IDLE_ANIM_SPEED;
+      }
     },
 
     render: function () {

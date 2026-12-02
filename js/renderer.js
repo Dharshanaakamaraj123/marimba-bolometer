@@ -151,41 +151,151 @@
       var ctx = this.ctx;
       var w = Constants.CANVAS_WIDTH;
       var h = Constants.CANVAS_HEIGHT;
+      var pad = Constants.PLAYER.CHAMBER_PADDING;
       var levelInfo =
         game.modules && game.modules.Levels
           ? game.modules.Levels.getLevel(game.currentLevelNumber)
           : null;
       var levelName = levelInfo ? levelInfo.name : "Resonance Chamber";
-      var pulse = 0.5 + 0.5 * Math.sin(game.elapsedMs * 0.003);
 
       // Chamber perimeter frame
-      ctx.strokeStyle = "rgba(20, 184, 166, 0.35)";
+      ctx.strokeStyle = "rgba(20, 184, 166, 0.38)";
       ctx.lineWidth = 2;
-      ctx.strokeRect(24, 24, w - 48, h - 48);
+      ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
 
-      // Center standby resonance emblem
-      ctx.strokeStyle = "rgba(245, 158, 11, " + (0.22 + pulse * 0.2).toFixed(3) + ")";
-      ctx.lineWidth = 1.5;
+      // Subtle corner anchors inside chamber boundary
+      ctx.fillStyle = "rgba(245, 158, 11, 0.45)";
+      var corners = [
+        [pad, pad],
+        [w - pad, pad],
+        [pad, h - pad],
+        [w - pad, h - pad]
+      ];
+      for (var c = 0; c < corners.length; c += 1) {
+        ctx.fillRect(corners[c][0] - 3, corners[c][1] - 3, 6, 6);
+      }
+
+      // Subtle top chamber header
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(245, 158, 11, 0.85)";
+      ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(
+        "CHAMBER " + game.currentLevelNumber + " · " + levelName.toUpperCase(),
+        w * 0.5,
+        pad + 24
+      );
+
+      if (game.player) {
+        this.renderPlayer(game.player);
+      }
+    },
+
+    renderPlayer: function (player) {
+      var ctx = this.ctx;
+      var stride = player.isMoving ? Math.sin(player.walkTime) : 0;
+      var bobY = player.isMoving
+        ? -Math.abs(Math.sin(player.walkTime)) * 2.6
+        : Math.sin(player.idleTime) * 1.4;
+      var breathScale = player.isMoving ? 1 : 1 + Math.sin(player.idleTime) * 0.03;
+      var lanternRadius = player.isMoving ? 74 : 68 + Math.sin(player.idleTime) * 4;
+
+      // Personal chamber lantern glow
+      var glow = ctx.createRadialGradient(
+        player.x,
+        player.y,
+        4,
+        player.x,
+        player.y,
+        lanternRadius
+      );
+      glow.addColorStop(0, "rgba(245, 158, 11, 0.24)");
+      glow.addColorStop(0.55, "rgba(20, 184, 166, 0.09)");
+      glow.addColorStop(1, "rgba(5, 7, 11, 0)");
+      ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(w * 0.5, h * 0.5 - 24, 34 + pulse * 10, 0, Math.PI * 2);
+      ctx.arc(player.x, player.y, lanternRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ground shadow
+      ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+      ctx.beginPath();
+      ctx.ellipse(player.x, player.y + 10, 14, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(player.x, player.y + bobY);
+      ctx.rotate(player.facingAngle);
+      ctx.scale(breathScale, breathScale);
+
+      // Animated feet (stride forward/back along facing axis)
+      var leftFootX = stride * 6.5;
+      var rightFootX = -stride * 6.5;
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 1;
+
+      ctx.beginPath();
+      ctx.ellipse(leftFootX, -7.5, 5.2, 3.3, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
 
-      ctx.textAlign = "center";
+      ctx.beginPath();
+      ctx.ellipse(rightFootX, 7.5, 5.2, 3.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Carried marimba mallet on right side with walking swing
+      var malletSwing = player.isMoving ? -stride * 0.28 : Math.sin(player.idleTime) * 0.05;
+      ctx.save();
+      ctx.translate(3, 11);
+      ctx.rotate(malletSwing);
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(13, 0);
+      ctx.stroke();
+
       ctx.fillStyle = "#f59e0b";
-      ctx.font = "600 13px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillText("CHAMBER " + game.currentLevelNumber + " · GAME READY", w * 0.5, h * 0.5 + 34);
+      ctx.beginPath();
+      ctx.arc(14.5, 0, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
 
-      ctx.fillStyle = "#eef2fa";
-      ctx.font = "700 22px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillText(levelName, w * 0.5, h * 0.5 + 64);
+      // Explorer cloak / shoulders
+      ctx.fillStyle = "#17253d";
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(-1, 0, 12.5, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
 
-      ctx.fillStyle = "#97a5c2";
-      ctx.font = "400 14px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillText(
-        "Chamber initialized. Gameplay mechanics will be added in upcoming phases.",
-        w * 0.5,
-        h * 0.5 + 94
-      );
+      // Hood & directional visor pointing along +X (facingAngle)
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(1, 0, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing directional visor / bolometer lens
+      ctx.fillStyle = player.isMoving ? "#fbbf24" : "#14b8a6";
+      ctx.beginPath();
+      ctx.arc(7.5, 0, 3.2, -Math.PI * 0.5, Math.PI * 0.5);
+      ctx.fill();
+
+      // Subtle forward direction chevron
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.7)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(13, -4);
+      ctx.lineTo(18, 0);
+      ctx.lineTo(13, 4);
+      ctx.stroke();
+
+      ctx.restore();
     },
 
     renderFrame: function (game) {

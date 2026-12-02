@@ -28,6 +28,14 @@
       MAX_DELTA_MS: 50
     }),
 
+    PLAYER: Object.freeze({
+      RADIUS: 16,
+      SPEED_PX_PER_SEC: 210,
+      CHAMBER_PADDING: 24,
+      WALK_ANIM_SPEED: 0.011,
+      IDLE_ANIM_SPEED: 0.0032
+    }),
+
     GAME_STATES: Object.freeze({
       BOOT: "BOOT",
       TITLE: "TITLE",
