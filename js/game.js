@@ -45,18 +45,21 @@
     elapsedMs: 0,
     chamberElapsedMs: 0,
     fallCount: 0,
+    hazardHitCount: 0,
     player: null,
     camera: null,
     waves: [],
     heatSources: [],
     sensors: [],
     dampeners: [],
+    hazards: [],
     unstableTiles: [],
     unstableTileMap: {},
     exitPos: null,
     exitUnlocked: false,
     exitUnlockFlashMs: 0,
     lockedExitNoticeMs: 0,
+    hazardRestartNoticeMs: 0,
     levelCompleteStats: null,
     modules: null,
     ui: null,
@@ -118,6 +121,7 @@
     startFromMenu: function () {
       this.currentLevelNumber = 1;
       this.fallCount = 0;
+      this.hazardHitCount = 0;
       this.enterGameReady();
     },
 
@@ -180,6 +184,10 @@
         Levels && typeof Levels.getDampeners === "function"
           ? Levels.getDampeners(this.currentLevel)
           : [];
+      this.hazards =
+        Levels && typeof Levels.getHazards === "function"
+          ? Levels.getHazards(this.currentLevel)
+          : [];
       this.unstableTiles =
         Levels && typeof Levels.getUnstableTiles === "function"
           ? Levels.getUnstableTiles(this.currentLevel)
@@ -196,6 +204,7 @@
       this.exitUnlocked = false;
       this.exitUnlockFlashMs = 0;
       this.lockedExitNoticeMs = 0;
+      this.hazardRestartNoticeMs = 0;
       this.levelCompleteStats = null;
 
       this.activeMenuPanel = MENU_PANELS.NONE;
@@ -249,14 +258,46 @@
       if (this.lockedExitNoticeMs > 0) {
         this.lockedExitNoticeMs = Math.max(0, this.lockedExitNoticeMs - dtMs);
       }
+      if (this.hazardRestartNoticeMs > 0) {
+        this.hazardRestartNoticeMs = Math.max(0, this.hazardRestartNoticeMs - dtMs);
+      }
 
       this.updatePlayer(dtMs);
       if (this.updateUnstableTiles(dtMs)) {
         return;
       }
+      if (this.updateHazards(dtMs)) {
+        return;
+      }
       this.updateCamera(dtMs);
       this.updateBolometer(dtMs);
       this.updateExitCheck();
+    },
+
+    updateHazards: function (deltaMs) {
+      var hazardsApi = MarimbaGame.Hazards;
+      if (!hazardsApi || !this.hazards || this.hazards.length === 0 || !this.player) {
+        return false;
+      }
+
+      hazardsApi.updateHazards(this.hazards, deltaMs);
+
+      var hitHazard = hazardsApi.checkPlayerCollision(this.player, this.hazards);
+      if (hitHazard) {
+        this.handleHazardHit();
+        return true;
+      }
+
+      return false;
+    },
+
+    handleHazardHit: function () {
+      this.hazardHitCount += 1;
+      if (this.modules && this.modules.Audio && typeof this.modules.Audio.playHazardHit === "function") {
+        this.modules.Audio.playHazardHit();
+      }
+      this.enterGameReady();
+      this.hazardRestartNoticeMs = Constants.TIMING.HAZARD_NOTICE_MS || 1600;
     },
 
     updateUnstableTiles: function (deltaMs) {

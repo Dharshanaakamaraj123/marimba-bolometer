@@ -887,6 +887,11 @@
           borderColor = "rgba(245, 158, 11, 0.82)";
           textColor = "#fcd34d";
         }
+      } else if (game.hazardRestartNoticeMs > 0) {
+        bannerText = "HAZARD HIT · CHAMBER RESTARTED";
+        alpha = Math.min(1, game.hazardRestartNoticeMs / 350);
+        borderColor = "rgba(239, 68, 68, 0.85)";
+        textColor = "#fca5a5";
       }
 
       if (!bannerText) {
@@ -991,6 +996,10 @@
         this.renderAcousticDampeners(game.dampeners, game.elapsedMs);
       }
 
+      if (game.hazards && game.hazards.length > 0) {
+        this.renderMovingHazards(game.hazards, game.elapsedMs);
+      }
+
       if (game.waves && game.waves.length > 0) {
         this.renderBolometerWaves(game.waves);
       }
@@ -1007,6 +1016,115 @@
       this.renderViewportVignette();
       this.renderChamberHeader(game.currentLevelNumber, levelName, hasGrid, levelInfo);
       this.renderExitStatusBanner(game);
+    },
+
+    renderMovingHazards: function (hazards, elapsedMs) {
+      var ctx = this.ctx;
+      var time = elapsedMs || 0;
+
+      // 1. Render predictable patrol path tracks & endpoint markers
+      ctx.save();
+      for (var t = 0; t < hazards.length; t += 1) {
+        var tr = hazards[t];
+        if (!tr.waypoints || tr.waypoints.length < 2) {
+          continue;
+        }
+
+        ctx.strokeStyle = "rgba(239, 68, 68, 0.24)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(tr.waypoints[0].x, tr.waypoints[0].y);
+        for (var w = 1; w < tr.waypoints.length; w += 1) {
+          ctx.lineTo(tr.waypoints[w].x, tr.waypoints[w].y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = "rgba(248, 113, 113, 0.42)";
+        for (var p = 0; p < tr.waypoints.length; p += 1) {
+          ctx.beginPath();
+          ctx.arc(tr.waypoints[p].x, tr.waypoints[p].y, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+
+      // 2. Render each moving acoustic-blade hazard with danger aura & movement direction
+      for (var i = 0; i < hazards.length; i += 1) {
+        var h = hazards[i];
+        var radius = h.radius || Constants.HAZARD.RADIUS;
+        var pulse = 0.5 + 0.5 * Math.sin(time * 0.009 + i * 1.4);
+        var spin = time * 0.0045 * (i % 2 === 0 ? 1 : -1);
+        var dangerRadius = radius + 8 + pulse * 3;
+
+        ctx.save();
+
+        // Danger area radial aura & ring
+        var aura = ctx.createRadialGradient(h.x, h.y, 2, h.x, h.y, dangerRadius);
+        aura.addColorStop(0, "rgba(254, 202, 202, 0.82)");
+        aura.addColorStop(0.35, "rgba(239, 68, 68, 0.46)");
+        aura.addColorStop(0.75, "rgba(220, 38, 38, 0.16)");
+        aura.addColorStop(1, "rgba(220, 38, 38, 0)");
+
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, dangerRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(248, 113, 113, " + (0.36 + pulse * 0.28).toFixed(3) + ")";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, radius + 5, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Spinning resonance blades
+        ctx.save();
+        ctx.translate(h.x, h.y);
+        ctx.rotate(spin);
+        ctx.fillStyle = "#dc2626";
+        ctx.strokeStyle = "#fca5a5";
+        ctx.lineWidth = 1;
+        for (var b = 0; b < 4; b += 1) {
+          ctx.rotate(Math.PI * 0.5);
+          ctx.beginPath();
+          ctx.moveTo(radius - 3, -3);
+          ctx.lineTo(radius + 4, 0);
+          ctx.lineTo(radius - 3, 3);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Core body
+        ctx.fillStyle = "#180b10";
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, radius - 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#fecaca";
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Movement direction chevron pointing along h.angle
+        ctx.save();
+        ctx.translate(h.x, h.y);
+        ctx.rotate(h.angle || 0);
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(radius + 4, -4.5);
+        ctx.lineTo(radius + 10, 0);
+        ctx.lineTo(radius + 4, 4.5);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.restore();
+      }
     },
 
     renderAcousticDampeners: function (dampeners, elapsedMs) {

@@ -128,6 +128,51 @@
       };
     },
 
+    createMovingHazard: function (def, id) {
+      var size = Constants.TILE_SIZE;
+      var rawWaypoints = def && Array.isArray(def.waypoints) ? def.waypoints : [];
+      var waypoints = [];
+      for (var i = 0; i < rawWaypoints.length; i += 1) {
+        var wp = rawWaypoints[i];
+        var col = wp.col || 0;
+        var row = wp.row || 0;
+        waypoints.push({
+          col: col,
+          row: row,
+          x: col * size + size * 0.5,
+          y: row * size + size * 0.5
+        });
+      }
+
+      var startX = waypoints.length > 0 ? waypoints[0].x : 0;
+      var startY = waypoints.length > 0 ? waypoints[0].y : 0;
+      var targetIdx = waypoints.length > 1 ? 1 : 0;
+      var angle = 0;
+      if (waypoints.length > 1) {
+        angle = Math.atan2(waypoints[1].y - startY, waypoints[1].x - startX);
+      }
+
+      var speed = Number(def && def.speed) || Constants.HAZARD.DEFAULT_SPEED_PX_PER_SEC;
+      return {
+        id: typeof id === "number" ? id : 0,
+        x: startX,
+        y: startY,
+        initialX: startX,
+        initialY: startY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        angle: angle,
+        speed: speed,
+        radius: Constants.HAZARD.RADIUS,
+        hitRadius: Constants.HAZARD.HIT_RADIUS,
+        waypoints: waypoints,
+        waypointIndex: 0,
+        targetIndex: targetIdx,
+        direction: 1,
+        pulseTime: 0
+      };
+    },
+
     createUnstableTileState: function (col, row) {
       var c = col || 0;
       var r = row || 0;
@@ -1229,6 +1274,112 @@
     }
   };
 
+  var HazardsModule = {
+    createFromList: function (hazardDefs) {
+      var list = [];
+      if (!hazardDefs || hazardDefs.length === 0) {
+        return list;
+      }
+      for (var i = 0; i < hazardDefs.length; i += 1) {
+        list.push(EntitiesModule.createMovingHazard(hazardDefs[i], i));
+      }
+      return list;
+    },
+
+    advanceWaypoint: function (hazard) {
+      var count = hazard.waypoints.length;
+      if (count < 2) {
+        return;
+      }
+
+      var next = hazard.targetIndex + hazard.direction;
+      if (next >= count) {
+        hazard.direction = -1;
+        next = count - 2;
+      } else if (next < 0) {
+        hazard.direction = 1;
+        next = 1;
+      }
+      hazard.waypointIndex = hazard.targetIndex;
+      hazard.targetIndex = next;
+
+      var nextWp = hazard.waypoints[next];
+      var dx = nextWp.x - hazard.x;
+      var dy = nextWp.y - hazard.y;
+      if (dx * dx + dy * dy > 1e-6) {
+        hazard.angle = Math.atan2(dy, dx);
+      }
+    },
+
+    updateHazard: function (hazard, deltaMs) {
+      if (!hazard || !hazard.waypoints || hazard.waypoints.length < 2) {
+        return;
+      }
+
+      var dt = Math.max(0, deltaMs || 0);
+      var remainingDist = hazard.speed * (dt / 1000);
+      var maxSteps = hazard.waypoints.length + 2;
+
+      while (remainingDist > 1e-6 && maxSteps > 0) {
+        maxSteps -= 1;
+        var target = hazard.waypoints[hazard.targetIndex];
+        var dx = target.x - hazard.x;
+        var dy = target.y - hazard.y;
+        var distToTarget = Math.hypot(dx, dy);
+
+        if (distToTarget <= 1e-6) {
+          this.advanceWaypoint(hazard);
+          continue;
+        }
+
+        hazard.angle = Math.atan2(dy, dx);
+        var ux = dx / distToTarget;
+        var uy = dy / distToTarget;
+
+        if (remainingDist >= distToTarget) {
+          hazard.x = target.x;
+          hazard.y = target.y;
+          remainingDist -= distToTarget;
+          this.advanceWaypoint(hazard);
+        } else {
+          hazard.x += ux * remainingDist;
+          hazard.y += uy * remainingDist;
+          remainingDist = 0;
+        }
+      }
+
+      hazard.vx = Math.cos(hazard.angle) * hazard.speed;
+      hazard.vy = Math.sin(hazard.angle) * hazard.speed;
+      hazard.pulseTime += dt * 0.005;
+    },
+
+    updateHazards: function (hazards, deltaMs) {
+      if (!hazards || hazards.length === 0) {
+        return;
+      }
+      for (var i = 0; i < hazards.length; i += 1) {
+        this.updateHazard(hazards[i], deltaMs);
+      }
+    },
+
+    checkPlayerCollision: function (player, hazards) {
+      if (!player || !hazards || hazards.length === 0) {
+        return null;
+      }
+      var playerRadius = player.radius || Constants.PLAYER.RADIUS;
+      for (var i = 0; i < hazards.length; i += 1) {
+        var h = hazards[i];
+        var hitDist = playerRadius + (h.hitRadius || Constants.HAZARD.HIT_RADIUS);
+        var dx = player.x - h.x;
+        var dy = player.y - h.y;
+        if (dx * dx + dy * dy <= hitDist * hitDist) {
+          return h;
+        }
+      }
+      return null;
+    }
+  };
+
   MarimbaGame.Entities = EntitiesModule;
   MarimbaGame.Collision = CollisionModule;
   MarimbaGame.Camera = CameraModule;
@@ -1236,4 +1387,5 @@
   MarimbaGame.UnstableTiles = UnstableTilesModule;
   MarimbaGame.SensorNetwork = SensorNetworkModule;
   MarimbaGame.Dampeners = DampenersModule;
+  MarimbaGame.Hazards = HazardsModule;
 })(window);

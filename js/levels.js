@@ -142,7 +142,21 @@
         { col: 11, row: 15, pitchIndex: 1, sequenceLabel: "3B", requires: [2], links: [5] },
         { col: 25, row: 15, pitchIndex: 2, sequenceLabel: "4", requires: [3, 4], links: [] }
       ],
-      dampeners: []
+      dampeners: [],
+      hazards: [
+        { waypoints: [{ col: 11, row: 1 }, { col: 5, row: 1 }], speed: 115 },
+        { waypoints: [{ col: 19, row: 9 }, { col: 25, row: 9 }], speed: 125 },
+        { waypoints: [{ col: 3, row: 15 }, { col: 9, row: 15 }], speed: 115 },
+        {
+          waypoints: [
+            { col: 15, row: 15 },
+            { col: 19, row: 15 },
+            { col: 19, row: 13 },
+            { col: 17, row: 13 }
+          ],
+          speed: 120
+        }
+      ]
     },
     { id: 4, name: "Syncopated Bridges", bpm: 108, grid: [], heatSources: [] },
     { id: 5, name: "The Grand Bolometer Vault", bpm: 116, grid: [], heatSources: [] }
@@ -257,6 +271,22 @@
         list.push(
           Entities.createAcousticDampener(def.col, def.row, def.phaseOffset, i, level.bpm)
         );
+      }
+      return list;
+    },
+
+    getHazards: function (level) {
+      if (!level || !level.hazards || level.hazards.length === 0) {
+        return [];
+      }
+      if (MarimbaGame.Hazards && typeof MarimbaGame.Hazards.createFromList === "function") {
+        return MarimbaGame.Hazards.createFromList(level.hazards);
+      }
+
+      var Entities = MarimbaGame.Entities;
+      var list = [];
+      for (var i = 0; i < level.hazards.length; i += 1) {
+        list.push(Entities.createMovingHazard(level.hazards[i], i));
       }
       return list;
     },

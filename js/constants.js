@@ -28,7 +28,8 @@
       UNSTABLE_COLLAPSE_ANIM_MS: 450,
       MAX_DELTA_MS: 50,
       EXIT_UNLOCK_FLASH_MS: 2600,
-      EXIT_LOCKED_NOTICE_MS: 1400
+      EXIT_LOCKED_NOTICE_MS: 1400,
+      HAZARD_NOTICE_MS: 1600
     }),
 
     PLAYER: Object.freeze({
@@ -61,6 +62,12 @@
       DAMPENER_RADIUS: 72,
       DAMPENER_EMITTER_RADIUS: 13,
       DAMPENER_ABSORB_FLASH_MS: 550
+    }),
+
+    HAZARD: Object.freeze({
+      RADIUS: 14,
+      HIT_RADIUS: 11,
+      DEFAULT_SPEED_PX_PER_SEC: 115
     }),
 
     GAME_STATES: Object.freeze({
