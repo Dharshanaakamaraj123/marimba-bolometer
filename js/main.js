@@ -53,6 +53,7 @@
         menuSettings: document.getElementById("menu-settings"),
         menuLevelComplete: document.getElementById("menu-level-complete"),
         menuLevelPlaceholder: document.getElementById("menu-level-placeholder"),
+        menuVictory: document.getElementById("menu-victory"),
         btnPlay: document.getElementById("btn-play"),
         btnHowToPlay: document.getElementById("btn-how-to-play"),
         btnSettings: document.getElementById("btn-settings"),
@@ -74,6 +75,13 @@
         placeholderMessage: document.getElementById("placeholder-message"),
         btnPlaceholderReplay: document.getElementById("btn-placeholder-replay"),
         btnPlaceholderMenu: document.getElementById("btn-placeholder-menu"),
+        victoryKicker: document.getElementById("victory-kicker"),
+        victoryChambersValue: document.getElementById("victory-chambers-value"),
+        victoryTimeValue: document.getElementById("victory-time-value"),
+        victoryFallsValue: document.getElementById("victory-falls-value"),
+        btnVictoryPlayAgain: document.getElementById("btn-victory-play-again"),
+        btnVictoryReplay: document.getElementById("btn-victory-replay"),
+        btnVictoryMenu: document.getElementById("btn-victory-menu"),
         settingsMuteLabel: document.getElementById("settings-mute-label"),
         settingsAudioDesc: document.getElementById("settings-audio-desc"),
         tutorialTabs: document.querySelectorAll("[data-tutorial-tab]"),
@@ -182,6 +190,25 @@
 
       if (ui.btnPlaceholderMenu) {
         ui.btnPlaceholderMenu.addEventListener("click", function () {
+          Game.currentLevelNumber = 1;
+          Game.showMainMenu();
+        });
+      }
+
+      if (ui.btnVictoryPlayAgain) {
+        ui.btnVictoryPlayAgain.addEventListener("click", function () {
+          Game.startFromMenu();
+        });
+      }
+
+      if (ui.btnVictoryReplay) {
+        ui.btnVictoryReplay.addEventListener("click", function () {
+          Game.replayCurrentLevel();
+        });
+      }
+
+      if (ui.btnVictoryMenu) {
+        ui.btnVictoryMenu.addEventListener("click", function () {
           Game.currentLevelNumber = 1;
           Game.showMainMenu();
         });

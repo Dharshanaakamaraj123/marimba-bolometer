@@ -97,6 +97,7 @@
         links: Array.isArray(links) ? links.slice() : [],
         requires: Array.isArray(opts.requires) ? opts.requires.slice() : [],
         sequenceLabel: opts.sequenceLabel || null,
+        stage: typeof opts.stage === "number" ? opts.stage : null,
         bpm: bpm,
         cycleMs: beatMs * 2,
         timingMode: timingMode,
@@ -999,7 +1000,8 @@
             sequenceLabel: def.sequenceLabel,
             timingMode: def.timingMode,
             phaseOffset: def.phaseOffset,
-            bpm: def.bpm || bpm
+            bpm: def.bpm || bpm,
+            stage: def.stage
           })
         );
       }
@@ -1300,6 +1302,34 @@
       return {
         active: active,
         total: total
+      };
+    },
+
+    getStageProgress: function (sensors) {
+      if (!sensors || sensors.length === 0) {
+        return null;
+      }
+      var maxStage = 0;
+      var minPendingStage = Infinity;
+      for (var i = 0; i < sensors.length; i += 1) {
+        var s = sensors[i];
+        if (typeof s.stage === "number" && s.stage > 0) {
+          if (s.stage > maxStage) {
+            maxStage = s.stage;
+          }
+          if (!s.activated && s.stage < minPendingStage) {
+            minPendingStage = s.stage;
+          }
+        }
+      }
+      if (maxStage === 0) {
+        return null;
+      }
+      var completedAll = minPendingStage === Infinity;
+      return {
+        currentStage: completedAll ? maxStage : minPendingStage,
+        totalStages: maxStage,
+        completedAll: completedAll
       };
     },
 

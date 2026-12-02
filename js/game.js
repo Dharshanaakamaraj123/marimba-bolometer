@@ -10,7 +10,8 @@
     HOW_TO_PLAY: "HOW_TO_PLAY",
     SETTINGS: "SETTINGS",
     LEVEL_COMPLETE: "LEVEL_COMPLETE",
-    LEVEL_PLACEHOLDER: "LEVEL_PLACEHOLDER"
+    LEVEL_PLACEHOLDER: "LEVEL_PLACEHOLDER",
+    VICTORY: "VICTORY"
   });
 
   function formatDurationSec(ms) {
@@ -44,6 +45,7 @@
     currentLevel: null,
     elapsedMs: 0,
     chamberElapsedMs: 0,
+    totalCampaignElapsedMs: 0,
     fallCount: 0,
     hazardHitCount: 0,
     player: null,
@@ -122,6 +124,7 @@
       this.currentLevelNumber = 1;
       this.fallCount = 0;
       this.hazardHitCount = 0;
+      this.totalCampaignElapsedMs = 0;
       this.enterGameReady();
     },
 
@@ -243,6 +246,11 @@
         return true;
       }
 
+      if (this.state === Constants.GAME_STATES.VICTORY) {
+        this.showMainMenu();
+        return true;
+      }
+
       if (this.state === Constants.GAME_STATES.PLAYING) {
         this.showMainMenu();
         return true;
@@ -260,6 +268,7 @@
       }
 
       this.chamberElapsedMs += dtMs;
+      this.totalCampaignElapsedMs += dtMs;
       if (this.exitUnlockFlashMs > 0) {
         this.exitUnlockFlashMs = Math.max(0, this.exitUnlockFlashMs - dtMs);
       }
@@ -503,6 +512,11 @@
     },
 
     completeCurrentLevel: function () {
+      if (this.currentLevelNumber >= Constants.TOTAL_LEVELS) {
+        this.completeFinalVictory();
+        return;
+      }
+
       var progress = this.getHeatProgress();
       this.levelCompleteStats = {
         levelNumber: this.currentLevelNumber,
@@ -527,6 +541,35 @@
 
       if (this.ui && this.ui.btnLevelContinue && typeof this.ui.btnLevelContinue.focus === "function") {
         this.ui.btnLevelContinue.focus();
+      }
+    },
+
+    completeFinalVictory: function () {
+      var progress = this.getHeatProgress();
+      this.levelCompleteStats = {
+        levelNumber: this.currentLevelNumber,
+        levelName: this.currentLevel ? this.currentLevel.name : "The Grand Bolometer Vault",
+        detectedCount: progress.detected,
+        totalCount: progress.total,
+        objectiveKind: progress.kind,
+        elapsedMs: this.chamberElapsedMs,
+        totalElapsedMs: this.totalCampaignElapsedMs || this.chamberElapsedMs,
+        fallCount: this.fallCount
+      };
+
+      if (this.modules && this.modules.Input) {
+        this.modules.Input.reset();
+      }
+      if (this.modules && this.modules.Audio && typeof this.modules.Audio.playVictoryFanfare === "function") {
+        this.modules.Audio.playVictoryFanfare();
+      }
+
+      this.activeMenuPanel = MENU_PANELS.VICTORY;
+      this.state = Constants.GAME_STATES.VICTORY;
+      this.syncUi();
+
+      if (this.ui && this.ui.btnVictoryPlayAgain && typeof this.ui.btnVictoryPlayAgain.focus === "function") {
+        this.ui.btnVictoryPlayAgain.focus();
       }
     },
 
@@ -734,6 +777,10 @@
 
         if (this.state === Constants.GAME_STATES.LEVEL_COMPLETE) {
           this.ui.hudBeat.textContent = "Complete";
+        } else if (this.state === Constants.GAME_STATES.VICTORY) {
+          this.ui.hudBeat.textContent = "Harmonic Victory";
+          dampOpen = true;
+          dampActive = false;
         } else if (this.state === Constants.GAME_STATES.PLAYING) {
           if (hasDampeners) {
             this.ui.hudBeat.textContent = dampActive ? "Off-Beat Active" : "Open Window";
@@ -777,12 +824,19 @@
             statusText = "Exit Sealed";
             isLocked = true;
           } else if (hasSequencePuzzle) {
+            var stageProg = typeof MarimbaGame.SensorNetwork.getStageProgress === "function"
+              ? MarimbaGame.SensorNetwork.getStageProgress(this.sensors)
+              : null;
             var readyLabels = hasTimingPuzzle && typeof MarimbaGame.SensorNetwork.getReadySensorHints === "function"
               ? MarimbaGame.SensorNetwork.getReadySensorHints(this.sensors)
               : MarimbaGame.SensorNetwork.getReadySensorLabels(this.sensors);
-            statusText = readyLabels.length > 0
-              ? "Next: " + readyLabels.join(", ")
-              : "Exit Locked";
+            if (readyLabels.length > 0) {
+              statusText = stageProg
+                ? "Stage " + stageProg.currentStage + "/" + stageProg.totalStages + " · Next: " + readyLabels.join(", ")
+                : "Next: " + readyLabels.join(", ");
+            } else {
+              statusText = "Exit Locked";
+            }
             isLocked = true;
           } else {
             statusText = "Exit Locked";
@@ -790,6 +844,9 @@
           }
         } else if (this.state === Constants.GAME_STATES.LEVEL_COMPLETE) {
           statusText = "Level " + this.currentLevelNumber + " Complete";
+          isComplete = true;
+        } else if (this.state === Constants.GAME_STATES.VICTORY) {
+          statusText = "All Chambers Cleared";
           isComplete = true;
         }
 
@@ -874,6 +931,25 @@
           stats.levelNumber +
           " progress is complete.";
       }
+
+      if (this.ui.victoryKicker) {
+        this.ui.victoryKicker.textContent =
+          "Chambers 1–" + Constants.TOTAL_LEVELS + " Complete · " + stats.levelName;
+      }
+      if (this.ui.victoryChambersValue) {
+        this.ui.victoryChambersValue.textContent =
+          Constants.TOTAL_LEVELS + " / " + Constants.TOTAL_LEVELS;
+      }
+      if (this.ui.victoryTimeValue) {
+        var totalRunMs =
+          typeof stats.totalElapsedMs === "number"
+            ? stats.totalElapsedMs
+            : (this.totalCampaignElapsedMs || stats.elapsedMs);
+        this.ui.victoryTimeValue.textContent = formatDurationSec(totalRunMs);
+      }
+      if (this.ui.victoryFallsValue) {
+        this.ui.victoryFallsValue.textContent = String(stats.fallCount);
+      }
     },
 
     syncMenuOverlay: function () {
@@ -883,7 +959,8 @@
 
       var showOverlay =
         this.state === Constants.GAME_STATES.TITLE ||
-        this.state === Constants.GAME_STATES.LEVEL_COMPLETE;
+        this.state === Constants.GAME_STATES.LEVEL_COMPLETE ||
+        this.state === Constants.GAME_STATES.VICTORY;
       this.ui.overlay.classList.toggle("is-hidden", !showOverlay);
 
       if (this.ui.menuMain) {
@@ -901,6 +978,9 @@
       if (this.ui.menuLevelPlaceholder) {
         this.ui.menuLevelPlaceholder.hidden =
           this.activeMenuPanel !== MENU_PANELS.LEVEL_PLACEHOLDER;
+      }
+      if (this.ui.menuVictory) {
+        this.ui.menuVictory.hidden = this.activeMenuPanel !== MENU_PANELS.VICTORY;
       }
     },
 

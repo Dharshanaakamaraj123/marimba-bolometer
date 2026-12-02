@@ -225,9 +225,22 @@
       theme: "grand-vault",
       grid: parseGrid(LEVEL_5_LAYOUT),
       heatSources: [],
-      sensors: [],
+      sensors: [
+        { col: 15, row: 7, pitchIndex: 0, links: [1, 2], requires: [], sequenceLabel: "1", stage: 1 },
+        { col: 3, row: 1, pitchIndex: 1, links: [3], requires: [0], sequenceLabel: "2A", timingMode: "on-beat", stage: 2 },
+        { col: 3, row: 16, pitchIndex: 2, links: [4], requires: [0], sequenceLabel: "2B", timingMode: "off-beat", stage: 2 },
+        { col: 28, row: 1, pitchIndex: 3, links: [5], requires: [1], sequenceLabel: "3A", timingMode: "off-beat", stage: 3 },
+        { col: 28, row: 16, pitchIndex: 1, links: [5], requires: [2], sequenceLabel: "3B", timingMode: "on-beat", stage: 3 },
+        { col: 15, row: 10, pitchIndex: 2, links: [6], requires: [3, 4], sequenceLabel: "4", timingMode: "off-beat", stage: 4 },
+        { col: 27, row: 8, pitchIndex: 3, links: [], requires: [5], sequenceLabel: "5", timingMode: "on-beat", stage: 4 }
+      ],
       dampeners: [],
-      hazards: []
+      hazards: [
+        { waypoints: [{ col: 13, row: 4 }, { col: 18, row: 4 }], speed: 120 },
+        { waypoints: [{ col: 18, row: 13 }, { col: 13, row: 13 }], speed: 120 },
+        { waypoints: [{ col: 1, row: 14 }, { col: 6, row: 14 }], speed: 115 },
+        { waypoints: [{ col: 30, row: 3 }, { col: 25, row: 3 }], speed: 115 }
+      ]
     }
   ];
 
@@ -321,7 +334,8 @@
             sequenceLabel: def.sequenceLabel,
             timingMode: def.timingMode,
             phaseOffset: def.phaseOffset,
-            bpm: level.bpm
+            bpm: level.bpm,
+            stage: def.stage
           })
         );
       }

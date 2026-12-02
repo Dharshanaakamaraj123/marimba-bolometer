@@ -415,6 +415,37 @@
       } catch (err) {
         return false;
       }
+    },
+
+    playVictoryFanfare: function () {
+      if (!this.canPlaySound()) {
+        return false;
+      }
+
+      try {
+        var ctx = this.context;
+        var now = ctx.currentTime;
+        var notes = [261.63, 329.63, 392.0, 493.88, 523.25];
+
+        for (var i = 0; i < notes.length; i += 1) {
+          var start = now + i * 0.085;
+          var isFinal = i === notes.length - 1;
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = isFinal ? "sine" : "triangle";
+          osc.frequency.setValueAtTime(notes[i], start);
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(isFinal ? 0.055 : 0.042, start + 0.016);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + (isFinal ? 0.72 : 0.45));
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + (isFinal ? 0.75 : 0.48));
+        }
+        return true;
+      } catch (err) {
+        return false;
+      }
     }
   };
 

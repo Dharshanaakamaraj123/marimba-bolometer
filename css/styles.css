@@ -972,6 +972,42 @@ body {
   margin-top: 4px;
 }
 
+.menu-card--victory {
+  border-color: rgba(251, 191, 36, 0.52);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.72), 0 0 36px rgba(245, 158, 11, 0.16);
+}
+
+.victory-crest {
+  position: relative;
+  width: 62px;
+  height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 2px 0;
+}
+
+.victory-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(251, 191, 36, 0.8);
+  background: radial-gradient(circle, rgba(245, 158, 11, 0.28) 0%, rgba(20, 184, 166, 0.12) 68%, transparent 100%);
+  box-shadow: 0 0 26px rgba(251, 191, 36, 0.36);
+}
+
+.victory-crown {
+  position: relative;
+  font-size: 1.7rem;
+  font-weight: 800;
+  color: #fef08a;
+  text-shadow: 0 0 12px rgba(245, 158, 11, 0.7);
+}
+
+.victory-title {
+  letter-spacing: 0.11em;
+}
+
 #controls-hint {
   display: flex;
   flex-wrap: wrap;

@@ -453,6 +453,60 @@
           </div>
           <span class="esc-hint placeholder-esc-hint">Press ESC to return to completion summary</span>
         </section>
+
+        <!-- Final Victory Overlay Card -->
+        <section
+          id="menu-victory"
+          class="menu-card menu-card--complete menu-card--victory"
+          aria-label="Harmonic Victory"
+          hidden
+        >
+          <span id="victory-kicker" class="panel-kicker">
+            Chambers 1–5 Complete · The Grand Bolometer Vault
+          </span>
+
+          <div class="victory-crest" aria-hidden="true">
+            <span class="victory-ring"></span>
+            <span class="victory-crown">★</span>
+          </div>
+
+          <h2 id="victory-title" class="panel-title complete-title victory-title">
+            HARMONIC VICTORY
+          </h2>
+          <p id="victory-subtitle" class="complete-subtitle">
+            All five resonance chambers and The Grand Bolometer Vault have been harmonized.
+          </p>
+
+          <div class="complete-stats" aria-label="Campaign Summary">
+            <div class="complete-stat">
+              <span class="complete-stat-label">Chambers</span>
+              <span id="victory-chambers-value" class="complete-stat-value">5 / 5</span>
+            </div>
+            <div class="complete-stat">
+              <span class="complete-stat-label">Total Time</span>
+              <span id="victory-time-value" class="complete-stat-value">0:00</span>
+            </div>
+            <div class="complete-stat">
+              <span class="complete-stat-label">Falls</span>
+              <span id="victory-falls-value" class="complete-stat-value">0</span>
+            </div>
+          </div>
+
+          <div class="complete-actions">
+            <button id="btn-victory-play-again" type="button" class="menu-btn menu-btn--primary">
+              PLAY AGAIN
+            </button>
+            <div class="complete-secondary-actions">
+              <button id="btn-victory-replay" type="button" class="menu-btn menu-btn--secondary">
+                REPLAY VAULT
+              </button>
+              <button id="btn-victory-menu" type="button" class="menu-btn menu-btn--secondary">
+                MAIN MENU
+              </button>
+            </div>
+          </div>
+          <span class="esc-hint placeholder-esc-hint">Press ESC to return to main menu</span>
+        </section>
       </div>
     </main>
 

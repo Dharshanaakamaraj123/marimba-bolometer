@@ -907,12 +907,15 @@
       }
     },
 
-    renderChamberHeader: function (levelNumber, levelName, hasGrid, levelInfo) {
+    renderChamberHeader: function (levelNumber, levelName, hasGrid, levelInfo, stageProg) {
       var ctx = this.ctx;
       var w = Constants.CANVAS_WIDTH;
       var pad = Constants.PLAYER.CHAMBER_PADDING;
       var palette = this.getChamberPalette(levelInfo);
-      var text = "CHAMBER " + levelNumber + " · " + levelName.toUpperCase();
+      var stageSuffix = stageProg && !stageProg.completedAll
+        ? " · STAGE " + stageProg.currentStage + "/" + stageProg.totalStages
+        : "";
+      var text = "CHAMBER " + levelNumber + " · " + levelName.toUpperCase() + stageSuffix;
       var yCenter = hasGrid ? 24 : pad + 20;
 
       ctx.save();
@@ -1152,8 +1155,47 @@
       // Screen space atmosphere, vignette & chamber header plaque
       this.renderViewportAtmosphere(game.elapsedMs);
       this.renderViewportVignette();
-      this.renderChamberHeader(game.currentLevelNumber, levelName, hasGrid, levelInfo);
+      if (game.state === Constants.GAME_STATES.VICTORY) {
+        this.renderVictoryHarmonicWaves(game.elapsedMs);
+      }
+      var stageProg =
+        game.sensors &&
+        game.sensors.length > 0 &&
+        MarimbaGame.SensorNetwork &&
+        typeof MarimbaGame.SensorNetwork.getStageProgress === "function"
+          ? MarimbaGame.SensorNetwork.getStageProgress(game.sensors)
+          : null;
+      this.renderChamberHeader(game.currentLevelNumber, levelName, hasGrid, levelInfo, stageProg);
       this.renderExitStatusBanner(game);
+    },
+
+    renderVictoryHarmonicWaves: function (elapsedMs) {
+      var ctx = this.ctx;
+      var w = Constants.CANVAS_WIDTH;
+      var h = Constants.CANVAS_HEIGHT;
+      var t = (elapsedMs || 0) * 0.001;
+      var bands = Constants.PITCH_BANDS;
+
+      ctx.save();
+      var wash = ctx.createRadialGradient(w * 0.5, h * 0.5, 24, w * 0.5, h * 0.5, w * 0.58);
+      wash.addColorStop(0, "rgba(251, 191, 36, 0.16)");
+      wash.addColorStop(0.55, "rgba(20, 184, 166, 0.07)");
+      wash.addColorStop(1, "rgba(6, 4, 9, 0)");
+      ctx.fillStyle = wash;
+      ctx.fillRect(0, 0, w, h);
+
+      for (var i = 0; i < 4; i += 1) {
+        var progress = ((t * 0.34 + i * 0.25) % 1);
+        var radius = 50 + progress * 340;
+        var alpha = (1 - progress) * 0.32;
+        ctx.strokeStyle = bands[i % bands.length].color;
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(w * 0.5, h * 0.5, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
     },
 
     renderMovingHazards: function (hazards, elapsedMs) {
@@ -2149,7 +2191,8 @@
       var inStage = Boolean(
         game &&
         (game.state === Constants.GAME_STATES.PLAYING ||
-          game.state === Constants.GAME_STATES.LEVEL_COMPLETE)
+          game.state === Constants.GAME_STATES.LEVEL_COMPLETE ||
+          game.state === Constants.GAME_STATES.VICTORY)
       );
       this.clear();
       this.renderChamberBackdrop(elapsedMs, inStage ? game.currentLevel : null);
