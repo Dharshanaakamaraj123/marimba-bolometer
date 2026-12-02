@@ -85,11 +85,17 @@
     },
 
     createUnstableTileState: function (col, row) {
+      var c = col || 0;
+      var r = row || 0;
       return {
-        col: col || 0,
-        row: row || 0,
+        key: c + "_" + r,
+        col: c,
+        row: r,
         status: "intact",
-        remainingMs: Constants.TIMING.UNSTABLE_CRUMBLE_MS
+        elapsedMs: 0,
+        remainingMs: Constants.TIMING.UNSTABLE_CRUMBLE_MS,
+        collapseAnimMs: 0,
+        lastCreakStage: -1
       };
     }
   };
@@ -115,6 +121,20 @@
 
     isTileSolid: function (grid, col, row) {
       return this.isSolidTileType(this.getTileAt(grid, col, row));
+    },
+
+    isTileImpassable: function (grid, col, row, unstableTileMap) {
+      var tileType = this.getTileAt(grid, col, row);
+      if (this.isSolidTileType(tileType) || tileType === Constants.TILE_TYPES.VOID) {
+        return true;
+      }
+      if (unstableTileMap && tileType === Constants.TILE_TYPES.UNSTABLE) {
+        var tileState = unstableTileMap[col + "_" + row];
+        if (tileState && tileState.status === "collapsed") {
+          return true;
+        }
+      }
+      return false;
     },
 
     getTileBounds: function (col, row) {
@@ -168,7 +188,7 @@
       return { x: cx, y: rect.bottom + radius, collided: true };
     },
 
-    resolveCircleGridCollisions: function (cx, cy, radius, grid) {
+    resolveCircleGridCollisions: function (cx, cy, radius, grid, unstableTileMap) {
       if (!grid || grid.length === 0) {
         return { x: cx, y: cy, collided: false };
       }
@@ -187,7 +207,7 @@
       for (var pass = 0; pass < 2; pass += 1) {
         for (var row = minRow; row <= maxRow; row += 1) {
           for (var col = minCol; col <= maxCol; col += 1) {
-            if (!this.isTileSolid(grid, col, row)) {
+            if (!this.isTileImpassable(grid, col, row, unstableTileMap)) {
               continue;
             }
             var rect = this.getTileBounds(col, row);
@@ -204,7 +224,7 @@
       return { x: x, y: y, collided: anyCollision };
     },
 
-    moveCircleWithGridCollision: function (x, y, dx, dy, radius, grid, bounds) {
+    moveCircleWithGridCollision: function (x, y, dx, dy, radius, grid, bounds, unstableTileMap) {
       var minX = bounds ? bounds.minX : radius;
       var maxX = bounds ? bounds.maxX : Constants.CANVAS_WIDTH - radius;
       var minY = bounds ? bounds.minY : radius;
@@ -228,7 +248,7 @@
         if (clampedX !== targetX) {
           collidedX = true;
         }
-        var resX = this.resolveCircleGridCollisions(clampedX, nextY, radius, grid);
+        var resX = this.resolveCircleGridCollisions(clampedX, nextY, radius, grid, unstableTileMap);
         if (resX.collided) {
           collidedX = true;
         }
@@ -241,7 +261,7 @@
         if (clampedY !== targetY) {
           collidedY = true;
         }
-        var resY = this.resolveCircleGridCollisions(nextX, clampedY, radius, grid);
+        var resY = this.resolveCircleGridCollisions(nextX, clampedY, radius, grid, unstableTileMap);
         if (resY.collided) {
           collidedY = true;
         }
@@ -735,8 +755,117 @@
     }
   };
 
+  var UnstableTilesModule = {
+    createFromGrid: function (grid) {
+      var list = [];
+      if (!grid || grid.length === 0) {
+        return list;
+      }
+
+      for (var row = 0; row < grid.length; row += 1) {
+        for (var col = 0; col < grid[row].length; col += 1) {
+          if (grid[row][col] === Constants.TILE_TYPES.UNSTABLE) {
+            list.push(EntitiesModule.createUnstableTileState(col, row));
+          }
+        }
+      }
+      return list;
+    },
+
+    buildLookupMap: function (tileList) {
+      var map = {};
+      if (!tileList) {
+        return map;
+      }
+      for (var i = 0; i < tileList.length; i += 1) {
+        var tile = tileList[i];
+        map[tile.key] = tile;
+      }
+      return map;
+    },
+
+    getTileAtWorldPos: function (unstableTileMap, worldX, worldY) {
+      if (!unstableTileMap) {
+        return null;
+      }
+      var size = Constants.TILE_SIZE;
+      var col = Math.floor(worldX / size);
+      var row = Math.floor(worldY / size);
+      return unstableTileMap[col + "_" + row] || null;
+    },
+
+    triggerAtWorldPos: function (unstableTileMap, worldX, worldY, audio) {
+      var tile = this.getTileAtWorldPos(unstableTileMap, worldX, worldY);
+      if (!tile) {
+        return null;
+      }
+
+      if (tile.status === "intact") {
+        tile.status = "crumbling";
+        tile.elapsedMs = 0;
+        tile.remainingMs = Constants.TIMING.UNSTABLE_CRUMBLE_MS;
+        tile.lastCreakStage = 0;
+        if (audio && typeof audio.playTileCrack === "function") {
+          audio.playTileCrack(0);
+        }
+      }
+
+      return tile;
+    },
+
+    updateTiles: function (tileList, deltaMs, audio) {
+      if (!tileList || tileList.length === 0) {
+        return [];
+      }
+
+      var dt = Math.max(0, deltaMs || 0);
+      var duration = Constants.TIMING.UNSTABLE_CRUMBLE_MS;
+      var newlyCollapsed = [];
+
+      for (var i = 0; i < tileList.length; i += 1) {
+        var tile = tileList[i];
+
+        if (tile.status === "crumbling") {
+          tile.elapsedMs += dt;
+          tile.remainingMs = Math.max(0, duration - tile.elapsedMs);
+
+          var stage = 0;
+          if (tile.elapsedMs >= 1700) {
+            stage = 3;
+          } else if (tile.elapsedMs >= 1250) {
+            stage = 2;
+          } else if (tile.elapsedMs >= 650) {
+            stage = 1;
+          }
+
+          if (stage > tile.lastCreakStage) {
+            tile.lastCreakStage = stage;
+            if (audio && typeof audio.playTileCrack === "function") {
+              audio.playTileCrack(stage);
+            }
+          }
+
+          if (tile.remainingMs <= 0) {
+            tile.status = "collapsed";
+            tile.remainingMs = 0;
+            tile.collapseAnimMs = Constants.TIMING.UNSTABLE_COLLAPSE_ANIM_MS;
+            newlyCollapsed.push(tile);
+            if (audio && typeof audio.playTileCollapse === "function") {
+              audio.playTileCollapse();
+            }
+          }
+        } else if (tile.status === "collapsed" && tile.collapseAnimMs > 0) {
+          tile.collapseAnimMs = Math.max(0, tile.collapseAnimMs - dt);
+        }
+      }
+
+      return newlyCollapsed;
+    }
+  };
+
   MarimbaGame.Entities = EntitiesModule;
   MarimbaGame.Collision = CollisionModule;
   MarimbaGame.Camera = CameraModule;
   MarimbaGame.Bolometer = BolometerModule;
+  MarimbaGame.UnstableTiles = UnstableTilesModule;
 })(window);

@@ -46,6 +46,79 @@
     toggleMute: function () {
       this.muted = !this.muted;
       return this.muted;
+    },
+
+    canPlaySound: function () {
+      if (!this.initialized || this.muted || !this.context) {
+        return false;
+      }
+      if (this.context.state === "suspended" && typeof this.context.resume === "function") {
+        this.context.resume();
+      }
+      return this.context.state === "running";
+    },
+
+    playTileCrack: function (stage) {
+      if (!this.canPlaySound()) {
+        return false;
+      }
+
+      try {
+        var ctx = this.context;
+        var now = ctx.currentTime;
+        var level = Math.max(0, Math.min(3, Number(stage) || 0));
+
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+
+        osc.type = "triangle";
+        var baseFreq = 190 + level * 55;
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(85, baseFreq * 0.55), now + 0.055);
+
+        var peakGain = 0.025 + level * 0.01;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(peakGain, now + 0.006);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.07);
+        return true;
+      } catch (err) {
+        return false;
+      }
+    },
+
+    playTileCollapse: function () {
+      if (!this.canPlaySound()) {
+        return false;
+      }
+
+      try {
+        var ctx = this.context;
+        var now = ctx.currentTime;
+
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(145, now);
+        osc.frequency.exponentialRampToValueAtTime(48, now + 0.14);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.055, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.16);
+        return true;
+      } catch (err) {
+        return false;
+      }
     }
   };
 

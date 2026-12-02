@@ -8,6 +8,7 @@
   var CHAR_TO_TILE = {
     "#": TILE_TYPES.WALL,
     ".": TILE_TYPES.FLOOR,
+    "U": TILE_TYPES.UNSTABLE,
     "S": TILE_TYPES.START
   };
 
@@ -33,16 +34,16 @@
     return grid;
   }
 
-  // 20x12 Chamber 1 layout using only solid walls (#), floor (.), and spawn (S)
+  // 20x12 Chamber 1 layout using solid walls (#), floor (.), unstable tiles (U), and spawn (S)
   var LEVEL_1_LAYOUT = [
     "####################",
     "#..................#",
-    "#..##..........##..#",
+    "#..##...U..U...##..#",
     "#..##..........##..#",
     "#........##........#",
-    "#........S.........#",
+    "#....U...S...U.....#",
     "#.....#......#.....#",
-    "#.....#......#.....#",
+    "#.....#.U..U.#.....#",
     "#..##..........##..#",
     "#..##..........##..#",
     "#..................#",
@@ -138,6 +139,13 @@
         );
       }
       return list;
+    },
+
+    getUnstableTiles: function (level) {
+      if (!level || !level.grid || level.grid.length === 0 || !MarimbaGame.UnstableTiles) {
+        return [];
+      }
+      return MarimbaGame.UnstableTiles.createFromGrid(level.grid);
     }
   };
 

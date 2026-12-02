@@ -34,10 +34,13 @@
     currentLevelNumber: 1,
     currentLevel: null,
     elapsedMs: 0,
+    fallCount: 0,
     player: null,
     camera: null,
     waves: [],
     heatSources: [],
+    unstableTiles: [],
+    unstableTileMap: {},
     modules: null,
     ui: null,
 
@@ -144,6 +147,15 @@
         typeof this.modules.Levels.getHeatSources === "function"
           ? this.modules.Levels.getHeatSources(this.currentLevel)
           : [];
+      this.unstableTiles =
+        this.modules &&
+        this.modules.Levels &&
+        typeof this.modules.Levels.getUnstableTiles === "function"
+          ? this.modules.Levels.getUnstableTiles(this.currentLevel)
+          : [];
+      this.unstableTileMap = MarimbaGame.UnstableTiles
+        ? MarimbaGame.UnstableTiles.buildLookupMap(this.unstableTiles)
+        : {};
 
       this.activeMenuPanel = MENU_PANELS.NONE;
       this.state = Constants.GAME_STATES.PLAYING;
@@ -177,8 +189,49 @@
       }
 
       this.updatePlayer(dtMs);
+      if (this.updateUnstableTiles(dtMs)) {
+        return;
+      }
       this.updateCamera(dtMs);
       this.updateBolometer(dtMs);
+    },
+
+    updateUnstableTiles: function (deltaMs) {
+      var unstableApi = MarimbaGame.UnstableTiles;
+      if (!unstableApi || !this.player) {
+        return false;
+      }
+
+      var audio = this.modules && this.modules.Audio ? this.modules.Audio : null;
+
+      // Trigger countdown if player is standing on an intact unstable tile
+      unstableApi.triggerAtWorldPos(
+        this.unstableTileMap,
+        this.player.x,
+        this.player.y,
+        audio
+      );
+
+      // Advance independent 2000ms timers for all crumbling unstable tiles
+      unstableApi.updateTiles(this.unstableTiles, deltaMs, audio);
+
+      // Check if the player's current tile collapsed beneath them
+      var standingTile = unstableApi.getTileAtWorldPos(
+        this.unstableTileMap,
+        this.player.x,
+        this.player.y
+      );
+      if (standingTile && standingTile.status === "collapsed") {
+        this.handlePlayerFall();
+        return true;
+      }
+
+      return false;
+    },
+
+    handlePlayerFall: function () {
+      this.fallCount += 1;
+      this.enterGameReady();
     },
 
     updateBolometer: function (deltaMs) {
@@ -293,7 +346,8 @@
           player.vy * dtSec,
           player.radius,
           grid,
-          bounds
+          bounds,
+          this.unstableTileMap
         );
         player.x = result.x;
         player.y = result.y;

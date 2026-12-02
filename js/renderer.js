@@ -252,9 +252,162 @@
       }
     },
 
-    renderFloorTile: function (grid, col, row, x, y, size, elapsedMs) {
+    renderUnstableTile: function (tileState, x, y, size, elapsedMs) {
+      var ctx = this.ctx;
+      var status = tileState ? tileState.status : "intact";
+      var duration = Constants.TIMING.UNSTABLE_CRUMBLE_MS;
+
+      if (status === "collapsed") {
+        // Deep abyssal pit where the unstable slab collapsed
+        ctx.fillStyle = "#030408";
+        ctx.fillRect(x, y, size, size);
+
+        // Inner depth shading
+        var pitGrad = ctx.createRadialGradient(
+          x + size * 0.5,
+          y + size * 0.5,
+          4,
+          x + size * 0.5,
+          y + size * 0.5,
+          size * 0.65
+        );
+        pitGrad.addColorStop(0, "rgba(1, 2, 5, 0.96)");
+        pitGrad.addColorStop(1, "rgba(18, 25, 42, 0.85)");
+        ctx.fillStyle = pitGrad;
+        ctx.fillRect(x + 2, y + 2, size - 4, size - 4);
+
+        // Broken stone ledge rim
+        ctx.strokeStyle = "rgba(100, 116, 139, 0.45)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x + 1.5, y + 1.5, size - 3, size - 3);
+
+        // Jagged rim chips
+        ctx.fillStyle = "#172033";
+        ctx.fillRect(x + 2, y + 2, 7, 4);
+        ctx.fillRect(x + size - 10, y + 2, 8, 5);
+        ctx.fillRect(x + 3, y + size - 7, 9, 5);
+        ctx.fillRect(x + size - 9, y + size - 6, 7, 4);
+
+        // Brief breaking debris animation right after collapse
+        if (tileState.collapseAnimMs > 0) {
+          var animRatio = tileState.collapseAnimMs / Constants.TIMING.UNSTABLE_COLLAPSE_ANIM_MS;
+          var dropOffset = (1 - animRatio) * 10;
+          var scale = 0.45 + animRatio * 0.55;
+          ctx.save();
+          ctx.globalAlpha = animRatio * 0.85;
+          ctx.translate(x + size * 0.5, y + size * 0.5 + dropOffset);
+          ctx.scale(scale, scale);
+          ctx.fillStyle = "#2b364d";
+          ctx.fillRect(-14, -12, 11, 10);
+          ctx.fillRect(3, -10, 10, 12);
+          ctx.fillRect(-10, 3, 12, 9);
+          ctx.fillRect(4, 4, 9, 8);
+          ctx.restore();
+        }
+        return;
+      }
+
+      var progress = status === "crumbling"
+        ? Math.max(0, Math.min(1, 1 - tileState.remainingMs / duration))
+        : 0;
+
+      // Progressive tremor/shake as tile nears 2000ms collapse
+      var shakeX = 0;
+      var shakeY = 0;
+      if (status === "crumbling" && progress > 0.3) {
+        var intensity = ((progress - 0.3) / 0.7) * 2.4;
+        shakeX = Math.sin((elapsedMs || 0) * 0.085 + tileState.col * 3.1) * intensity;
+        shakeY = Math.cos((elapsedMs || 0) * 0.095 + tileState.row * 2.7) * intensity;
+      }
+
+      // Base dark pit recess underneath trembling slab
+      ctx.fillStyle = "#06080f";
+      ctx.fillRect(x, y, size, size);
+
+      ctx.save();
+      ctx.translate(shakeX, shakeY);
+
+      // Fragile weathered acoustic-wood/slate slab
+      ctx.fillStyle = status === "crumbling" ? "#1e2436" : "#182032";
+      ctx.fillRect(x + 2, y + 2, size - 4, size - 4);
+
+      // Inner stressed border
+      ctx.strokeStyle = status === "crumbling"
+        ? "rgba(245, 158, 11, " + (0.4 + progress * 0.5).toFixed(3) + ")"
+        : "rgba(245, 158, 11, 0.28)";
+      ctx.lineWidth = status === "crumbling" ? 1.4 : 1;
+      ctx.strokeRect(x + 3.5, y + 3.5, size - 7, size - 7);
+
+      // Subtle corner fragility markers
+      ctx.fillStyle = status === "crumbling"
+        ? "rgba(239, 68, 68, " + (0.35 + progress * 0.55).toFixed(3) + ")"
+        : "rgba(245, 158, 11, 0.32)";
+      ctx.fillRect(x + 5, y + 5, 4, 2);
+      ctx.fillRect(x + size - 9, y + 5, 4, 2);
+      ctx.fillRect(x + 5, y + size - 7, 4, 2);
+      ctx.fillRect(x + size - 9, y + size - 7, 4, 2);
+
+      // Intact hairline crack so player recognizes fragile tiles early
+      ctx.strokeStyle = status === "crumbling"
+        ? "rgba(251, 146, 60, " + (0.45 + progress * 0.5).toFixed(3) + ")"
+        : "rgba(148, 163, 184, 0.32)";
+      ctx.lineWidth = status === "crumbling" ? 1.3 + progress * 1.1 : 1;
+      ctx.beginPath();
+      ctx.moveTo(x + 12, y + 10);
+      ctx.lineTo(x + 22, y + 21);
+      ctx.lineTo(x + 34, y + 17);
+      ctx.stroke();
+
+      // Stage 1+ cracks (crumbling started)
+      if (status === "crumbling") {
+        ctx.strokeStyle = progress > 0.65
+          ? "rgba(239, 68, 68, " + (0.65 + progress * 0.32).toFixed(3) + ")"
+          : "rgba(245, 158, 11, " + (0.5 + progress * 0.45).toFixed(3) + ")";
+        ctx.lineWidth = 1.4 + progress * 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x + 22, y + 21);
+        ctx.lineTo(x + 19, y + 33);
+        ctx.lineTo(x + 11, y + 39);
+        ctx.stroke();
+
+        if (progress >= 0.35) {
+          ctx.beginPath();
+          ctx.moveTo(x + 22, y + 21);
+          ctx.lineTo(x + 31, y + 31);
+          ctx.lineTo(x + 39, y + 36);
+          ctx.moveTo(x + 34, y + 17);
+          ctx.lineTo(x + 40, y + 11);
+          ctx.stroke();
+        }
+
+        if (progress >= 0.68) {
+          ctx.beginPath();
+          ctx.moveTo(x + 19, y + 33);
+          ctx.lineTo(x + 29, y + 41);
+          ctx.moveTo(x + 14, y + 24);
+          ctx.lineTo(x + 7, y + 27);
+          ctx.stroke();
+        }
+
+        // Countdown progress bar along bottom edge of crumbling tile
+        var barW = Math.max(0, (size - 12) * (1 - progress));
+        ctx.fillStyle = "rgba(10, 14, 24, 0.8)";
+        ctx.fillRect(x + 6, y + size - 9, size - 12, 3);
+        ctx.fillStyle = progress > 0.65 ? "#ef4444" : "#f59e0b";
+        ctx.fillRect(x + 6, y + size - 9, barW, 3);
+      }
+
+      ctx.restore();
+    },
+
+    renderFloorTile: function (grid, col, row, x, y, size, elapsedMs, unstableTileMap) {
       var ctx = this.ctx;
       var tile = grid[row][col];
+      if (tile === Constants.TILE_TYPES.UNSTABLE) {
+        var tileState = unstableTileMap ? unstableTileMap[col + "_" + row] : null;
+        this.renderUnstableTile(tileState, x, y, size, elapsedMs);
+        return;
+      }
       var isEven = (row + col) % 2 === 0;
 
       // Walkable percussion chamber slate tile
@@ -313,7 +466,7 @@
       }
     },
 
-    renderChamberTiles: function (grid, camera, elapsedMs) {
+    renderChamberTiles: function (grid, camera, elapsedMs, unstableTileMap) {
       var size = Constants.TILE_SIZE;
       var TILE_TYPES = Constants.TILE_TYPES;
       var rows = grid.length;
@@ -338,7 +491,7 @@
           if (tile === TILE_TYPES.WALL) {
             this.renderWallTile(grid, col, row, x, y, size, elapsedMs);
           } else {
-            this.renderFloorTile(grid, col, row, x, y, size, elapsedMs);
+            this.renderFloorTile(grid, col, row, x, y, size, elapsedMs, unstableTileMap);
           }
         }
       }
@@ -433,7 +586,7 @@
       ctx.translate(-camX, -camY);
 
       if (hasGrid) {
-        this.renderChamberTiles(levelInfo.grid, game.camera, game.elapsedMs);
+        this.renderChamberTiles(levelInfo.grid, game.camera, game.elapsedMs, game.unstableTileMap);
       } else {
         // Chamber perimeter frame fallback when no grid is defined
         ctx.strokeStyle = "rgba(20, 184, 166, 0.38)";
