@@ -181,6 +181,36 @@
       }
     },
 
+    playSensorLocked: function () {
+      if (!this.canPlaySound()) {
+        return false;
+      }
+
+      try {
+        var ctx = this.context;
+        var now = ctx.currentTime;
+        var freqs = [220, 147];
+
+        for (var i = 0; i < freqs.length; i += 1) {
+          var start = now + i * 0.055;
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = "square";
+          osc.frequency.setValueAtTime(freqs[i], start);
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(0.018, start + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.085);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.09);
+        }
+        return true;
+      } catch (err) {
+        return false;
+      }
+    },
+
     playWaveDampened: function () {
       if (!this.canPlaySound()) {
         return false;

@@ -598,12 +598,21 @@
       var progress = this.getHeatProgress();
       var allDetected = progress.total > 0 && progress.detected >= progress.total;
 
+      var hasSequencePuzzle = Boolean(
+        this.sensors &&
+        this.sensors.length > 0 &&
+        MarimbaGame.SensorNetwork &&
+        MarimbaGame.SensorNetwork.hasSequenceRules(this.sensors)
+      );
+
       if (this.ui.hudLevel) {
         this.ui.hudLevel.textContent =
           this.currentLevelNumber + " / " + Constants.TOTAL_LEVELS;
       }
       if (this.ui.hudHeatLabel) {
-        if (progress.kind === "sensor") {
+        if (hasSequencePuzzle) {
+          this.ui.hudHeatLabel.textContent = "Puzzle Nodes";
+        } else if (progress.kind === "sensor") {
           this.ui.hudHeatLabel.textContent = "Sensor Network";
         } else if (progress.total === 0) {
           this.ui.hudHeatLabel.textContent = "Objectives";
@@ -674,6 +683,12 @@
             isUnlocked = true;
           } else if (progress.total === 0) {
             statusText = "Exit Sealed";
+            isLocked = true;
+          } else if (hasSequencePuzzle) {
+            var readyLabels = MarimbaGame.SensorNetwork.getReadySensorLabels(this.sensors);
+            statusText = readyLabels.length > 0
+              ? "Next: " + readyLabels.join(", ")
+              : "Exit Locked";
             isLocked = true;
           } else {
             statusText = "Exit Locked";

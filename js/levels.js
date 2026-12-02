@@ -134,7 +134,14 @@
       theme: "offbeat-maze",
       grid: parseGrid(LEVEL_3_LAYOUT),
       heatSources: [],
-      sensors: [],
+      sensors: [
+        { col: 5, row: 5, pitchIndex: 0, sequenceLabel: "1", requires: [], links: [1, 2] },
+        { col: 9, row: 3, pitchIndex: 1, sequenceLabel: "2A", requires: [0], links: [3] },
+        { col: 5, row: 10, pitchIndex: 2, sequenceLabel: "2B", requires: [0], links: [4] },
+        { col: 21, row: 5, pitchIndex: 3, sequenceLabel: "3A", requires: [1], links: [5] },
+        { col: 11, row: 15, pitchIndex: 1, sequenceLabel: "3B", requires: [2], links: [5] },
+        { col: 25, row: 15, pitchIndex: 2, sequenceLabel: "4", requires: [3, 4], links: [] }
+      ],
       dampeners: []
     },
     { id: 4, name: "Syncopated Bridges", bpm: 108, grid: [], heatSources: [] },
@@ -226,7 +233,10 @@
       for (var i = 0; i < level.sensors.length; i += 1) {
         var def = level.sensors[i];
         list.push(
-          Entities.createSensor(def.col, def.row, def.pitchIndex, i, def.links)
+          Entities.createSensor(def.col, def.row, def.pitchIndex, i, def.links, {
+            requires: def.requires,
+            sequenceLabel: def.sequenceLabel
+          })
         );
       }
       return list;

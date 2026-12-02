@@ -78,10 +78,11 @@
       };
     },
 
-    createSensor: function (col, row, pitchIndex, id, links) {
+    createSensor: function (col, row, pitchIndex, id, links, options) {
       var size = Constants.TILE_SIZE;
       var c = col || 0;
       var r = row || 0;
+      var opts = options || {};
       return {
         id: typeof id === "number" ? id : c + "_" + r,
         col: c,
@@ -91,10 +92,14 @@
         radius: Constants.BOLOMETER.HEAT_SOURCE_RADIUS,
         pitchIndex: pitchIndex || 0,
         links: Array.isArray(links) ? links.slice() : [],
+        requires: Array.isArray(opts.requires) ? opts.requires.slice() : [],
+        sequenceLabel: opts.sequenceLabel || null,
         activated: false,
         mismatchTimerMs: 0,
+        lockedTimerMs: 0,
         activateFlashMs: 0,
         lastMismatchPitchIndex: null,
+        lastMissingReqLabels: [],
         lastFeedbackType: null
       };
     },
@@ -930,10 +935,92 @@
       for (var i = 0; i < sensorDefs.length; i += 1) {
         var def = sensorDefs[i];
         list.push(
-          EntitiesModule.createSensor(def.col, def.row, def.pitchIndex, i, def.links)
+          EntitiesModule.createSensor(def.col, def.row, def.pitchIndex, i, def.links, {
+            requires: def.requires,
+            sequenceLabel: def.sequenceLabel
+          })
         );
       }
       return list;
+    },
+
+    hasSequenceRules: function (sensors) {
+      if (!sensors || sensors.length === 0) {
+        return false;
+      }
+      for (var i = 0; i < sensors.length; i += 1) {
+        var s = sensors[i];
+        if ((s.requires && s.requires.length > 0) || s.sequenceLabel) {
+          return true;
+        }
+      }
+      return false;
+    },
+
+    areRequirementsMet: function (sensor, sensors) {
+      if (!sensor || !sensor.requires || sensor.requires.length === 0) {
+        return true;
+      }
+      if (!sensors) {
+        return false;
+      }
+      for (var i = 0; i < sensor.requires.length; i += 1) {
+        var reqIndex = sensor.requires[i];
+        var reqSensor = sensors[reqIndex];
+        if (!reqSensor || !reqSensor.activated) {
+          return false;
+        }
+      }
+      return true;
+    },
+
+    getMissingRequirementLabels: function (sensor, sensors) {
+      var missing = [];
+      if (!sensor || !sensor.requires || sensor.requires.length === 0) {
+        return missing;
+      }
+      for (var i = 0; i < sensor.requires.length; i += 1) {
+        var reqIndex = sensor.requires[i];
+        var reqSensor = sensors ? sensors[reqIndex] : null;
+        if (!reqSensor || !reqSensor.activated) {
+          missing.push(
+            reqSensor && reqSensor.sequenceLabel
+              ? reqSensor.sequenceLabel
+              : String(reqIndex + 1)
+          );
+        }
+      }
+      return missing;
+    },
+
+    getReadySensorLabels: function (sensors) {
+      var ready = [];
+      if (!sensors || sensors.length === 0) {
+        return ready;
+      }
+      for (var i = 0; i < sensors.length; i += 1) {
+        var s = sensors[i];
+        if (!s.activated && this.areRequirementsMet(s, sensors)) {
+          ready.push(s.sequenceLabel || String(i + 1));
+        }
+      }
+      return ready;
+    },
+
+    getActiveLockedNotice: function (sensors) {
+      if (!sensors || sensors.length === 0) {
+        return null;
+      }
+      var best = null;
+      for (var i = 0; i < sensors.length; i += 1) {
+        var s = sensors[i];
+        if (!s.activated && s.lockedTimerMs > 0) {
+          if (!best || s.lockedTimerMs > best.lockedTimerMs) {
+            best = s;
+          }
+        }
+      }
+      return best;
     },
 
     getProgress: function (sensors) {
@@ -971,6 +1058,19 @@
           continue;
         }
 
+        if (!this.areRequirementsMet(sensor, sensors)) {
+          if (!sensor.activated) {
+            sensor.lockedTimerMs = Constants.BOLOMETER.SENSOR_LOCKED_MS || 1100;
+            sensor.mismatchTimerMs = 0;
+            sensor.lastFeedbackType = "locked";
+            sensor.lastMissingReqLabels = this.getMissingRequirementLabels(sensor, sensors);
+            if (audio && typeof audio.playSensorLocked === "function") {
+              audio.playSensorLocked();
+            }
+          }
+          continue;
+        }
+
         if (wave.pitchIndex === sensor.pitchIndex) {
           if (!sensor.activated) {
             newlyActivated = true;
@@ -982,9 +1082,11 @@
           sensor.activated = true;
           sensor.activateFlashMs = Constants.BOLOMETER.SENSOR_ACTIVATE_FLASH_MS || 1200;
           sensor.mismatchTimerMs = 0;
+          sensor.lockedTimerMs = 0;
           sensor.lastFeedbackType = "activate";
         } else if (!sensor.activated) {
           sensor.mismatchTimerMs = Constants.BOLOMETER.SENSOR_MISMATCH_MS || 900;
+          sensor.lockedTimerMs = 0;
           sensor.lastMismatchPitchIndex = wave.pitchIndex;
           sensor.lastFeedbackType = "mismatch";
           if (audio && typeof audio.playSensorMismatch === "function") {
@@ -1005,6 +1107,9 @@
         var sensor = sensors[i];
         if (sensor.mismatchTimerMs > 0) {
           sensor.mismatchTimerMs = Math.max(0, sensor.mismatchTimerMs - dt);
+        }
+        if (sensor.lockedTimerMs > 0) {
+          sensor.lockedTimerMs = Math.max(0, sensor.lockedTimerMs - dt);
         }
         if (sensor.activateFlashMs > 0) {
           sensor.activateFlashMs = Math.max(0, sensor.activateFlashMs - dt);
