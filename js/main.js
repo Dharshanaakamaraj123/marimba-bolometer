@@ -270,6 +270,17 @@
           if (!event.repeat && Game.togglePause()) {
             event.preventDefault();
           }
+        } else if (event.code === "KeyR" || event.key === "r" || event.key === "R") {
+          if (
+            !event.repeat &&
+            !event.ctrlKey &&
+            !event.metaKey &&
+            !event.altKey &&
+            Game.getState() === MarimbaGame.Constants.GAME_STATES.PLAYING
+          ) {
+            Game.replayCurrentLevel();
+            event.preventDefault();
+          }
         } else if (event.key === "m" || event.key === "M") {
           if (!event.repeat) {
             handleMuteToggle();

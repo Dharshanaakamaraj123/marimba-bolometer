@@ -91,6 +91,23 @@
     showMainMenu: function () {
       this.state = Constants.GAME_STATES.TITLE;
       this.activeMenuPanel = MENU_PANELS.MAIN;
+      this.currentLevelNumber = 1;
+      this.currentLevel = null;
+      this.player = null;
+      this.waves = [];
+      this.heatSources = [];
+      this.sensors = [];
+      this.dampeners = [];
+      this.hazards = [];
+      this.unstableTiles = [];
+      this.unstableTileMap = {};
+      this.exitPos = null;
+      this.exitUnlocked = false;
+      this.exitUnlockFlashMs = 0;
+      this.lockedExitNoticeMs = 0;
+      this.hazardRestartNoticeMs = 0;
+      this.chamberElapsedMs = 0;
+      this.levelCompleteStats = null;
       if (this.modules && this.modules.Input) {
         this.modules.Input.reset();
       }
@@ -774,10 +791,14 @@
         return;
       }
 
-      var progress = this.getHeatProgress();
-      var allDetected = progress.total > 0 && progress.detected >= progress.total;
+      var isTitle = this.state === Constants.GAME_STATES.TITLE;
+      var progress = isTitle
+        ? { detected: 0, total: 0, kind: "heat" }
+        : this.getHeatProgress();
+      var allDetected = !isTitle && progress.total > 0 && progress.detected >= progress.total;
 
       var hasSequencePuzzle = Boolean(
+        !isTitle &&
         this.sensors &&
         this.sensors.length > 0 &&
         MarimbaGame.SensorNetwork &&
@@ -785,16 +806,17 @@
       );
 
       if (this.ui.hudLevel) {
+        var displayLevel = isTitle ? 1 : this.currentLevelNumber;
         this.ui.hudLevel.textContent =
-          this.currentLevelNumber + " / " + Constants.TOTAL_LEVELS;
+          displayLevel + " / " + Constants.TOTAL_LEVELS;
       }
       if (this.ui.hudHeatLabel) {
-        if (hasSequencePuzzle) {
+        if (isTitle || progress.total === 0) {
+          this.ui.hudHeatLabel.textContent = "Objectives";
+        } else if (hasSequencePuzzle) {
           this.ui.hudHeatLabel.textContent = "Puzzle Nodes";
         } else if (progress.kind === "sensor") {
           this.ui.hudHeatLabel.textContent = "Sensor Network";
-        } else if (progress.total === 0) {
-          this.ui.hudHeatLabel.textContent = "Objectives";
         } else {
           this.ui.hudHeatLabel.textContent = "Heat Sources";
         }
@@ -805,8 +827,8 @@
       if (this.ui.hudHeatPill) {
         this.ui.hudHeatPill.classList.toggle("is-complete", allDetected);
       }
+      var activeIndex = !isTitle && this.player ? this.player.pitchIndex : 0;
       if (this.ui.hudPitch) {
-        var activeIndex = this.player ? this.player.pitchIndex : 0;
         var activePitch = MarimbaGame.Bolometer
           ? MarimbaGame.Bolometer.getPitchBand(activeIndex)
           : Constants.PITCH_BANDS[0];
@@ -814,11 +836,10 @@
         this.ui.hudPitch.style.color = activePitch.color;
       }
       if (this.ui.hudPitchBars) {
-        var currentPitchId = this.player ? this.player.pitchIndex : 0;
         for (var p = 0; p < this.ui.hudPitchBars.length; p += 1) {
           var bar = this.ui.hudPitchBars[p];
           var barId = Number(bar.getAttribute("data-pitch-bar"));
-          bar.classList.toggle("is-active", barId === currentPitchId);
+          bar.classList.toggle("is-active", barId === activeIndex);
         }
       }
       var hasTimingPuzzle = Boolean(
