@@ -185,7 +185,14 @@
       theme: "syncopated-bridges",
       grid: parseGrid(LEVEL_4_LAYOUT),
       heatSources: [],
-      sensors: [],
+      sensors: [
+        { col: 3, row: 2, pitchIndex: 0, links: [1, 2], requires: [], sequenceLabel: "1" },
+        { col: 14, row: 2, pitchIndex: 1, links: [3], requires: [0], sequenceLabel: "2A", timingMode: "on-beat" },
+        { col: 3, row: 12, pitchIndex: 2, links: [4], requires: [0], sequenceLabel: "2B", timingMode: "off-beat" },
+        { col: 23, row: 2, pitchIndex: 3, links: [5], requires: [1], sequenceLabel: "3A", timingMode: "off-beat" },
+        { col: 23, row: 12, pitchIndex: 1, links: [5], requires: [2], sequenceLabel: "3B", timingMode: "on-beat" },
+        { col: 14, row: 6, pitchIndex: 3, links: [], requires: [3, 4], sequenceLabel: "4", timingMode: "on-beat" }
+      ],
       dampeners: [],
       hazards: []
     },
@@ -269,7 +276,7 @@
         return [];
       }
       if (MarimbaGame.SensorNetwork && typeof MarimbaGame.SensorNetwork.createFromList === "function") {
-        return MarimbaGame.SensorNetwork.createFromList(level.sensors);
+        return MarimbaGame.SensorNetwork.createFromList(level.sensors, level.bpm);
       }
 
       var Entities = MarimbaGame.Entities;
@@ -279,7 +286,10 @@
         list.push(
           Entities.createSensor(def.col, def.row, def.pitchIndex, i, def.links, {
             requires: def.requires,
-            sequenceLabel: def.sequenceLabel
+            sequenceLabel: def.sequenceLabel,
+            timingMode: def.timingMode,
+            phaseOffset: def.phaseOffset,
+            bpm: level.bpm
           })
         );
       }

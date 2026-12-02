@@ -201,6 +201,14 @@
           : null;
 
       this.chamberElapsedMs = 0;
+      if (
+        MarimbaGame.SensorNetwork &&
+        this.sensors &&
+        this.sensors.length > 0 &&
+        typeof MarimbaGame.SensorNetwork.updateTiming === "function"
+      ) {
+        MarimbaGame.SensorNetwork.updateTiming(this.sensors, this.chamberElapsedMs, 0, null);
+      }
       this.exitUnlocked = false;
       this.exitUnlockFlashMs = 0;
       this.lockedExitNoticeMs = 0;
@@ -389,6 +397,22 @@
         dampenerChanged = dampenerResult.stateChanged;
       }
 
+      var timingChanged = false;
+      if (
+        MarimbaGame.SensorNetwork &&
+        this.sensors &&
+        this.sensors.length > 0 &&
+        typeof MarimbaGame.SensorNetwork.updateTiming === "function"
+      ) {
+        var timingResult = MarimbaGame.SensorNetwork.updateTiming(
+          this.sensors,
+          this.chamberElapsedMs,
+          deltaMs,
+          audio
+        );
+        timingChanged = timingResult.stateChanged;
+      }
+
       var newlyDetected = false;
       if (typeof bolometer.updateWaves === "function") {
         newlyDetected = bolometer.updateWaves(
@@ -412,7 +436,7 @@
         this.checkExitUnlock();
       }
 
-      if (pitchChanged || newlyDetected || dampenerChanged) {
+      if (pitchChanged || newlyDetected || dampenerChanged || timingChanged) {
         this.syncHud();
       }
     },
@@ -683,6 +707,12 @@
           bar.classList.toggle("is-active", barId === currentPitchId);
         }
       }
+      var hasTimingPuzzle = Boolean(
+        MarimbaGame.SensorNetwork &&
+        typeof MarimbaGame.SensorNetwork.hasTimingWindows === "function" &&
+        MarimbaGame.SensorNetwork.hasTimingWindows(this.sensors)
+      );
+
       if (this.ui.hudBeat) {
         var hasDampeners = Boolean(this.dampeners && this.dampeners.length > 0);
         var dampActive =
@@ -700,6 +730,14 @@
         } else if (this.state === Constants.GAME_STATES.PLAYING) {
           if (hasDampeners) {
             this.ui.hudBeat.textContent = dampActive ? "Off-Beat Active" : "Open Window";
+          } else if (hasTimingPuzzle) {
+            var beatState = MarimbaGame.SensorNetwork.getChamberBeatState(
+              this.sensors,
+              this.chamberElapsedMs
+            );
+            this.ui.hudBeat.textContent = beatState.label;
+            dampOpen = beatState.hasReadyTiming ? beatState.anyReadyOpen : beatState.isOnBeat;
+            dampActive = beatState.hasReadyTiming && !beatState.anyReadyOpen;
           } else {
             this.ui.hudBeat.textContent = "Ready";
           }
@@ -726,7 +764,9 @@
             statusText = "Exit Sealed";
             isLocked = true;
           } else if (hasSequencePuzzle) {
-            var readyLabels = MarimbaGame.SensorNetwork.getReadySensorLabels(this.sensors);
+            var readyLabels = hasTimingPuzzle && typeof MarimbaGame.SensorNetwork.getReadySensorHints === "function"
+              ? MarimbaGame.SensorNetwork.getReadySensorHints(this.sensors)
+              : MarimbaGame.SensorNetwork.getReadySensorLabels(this.sensors);
             statusText = readyLabels.length > 0
               ? "Next: " + readyLabels.join(", ")
               : "Exit Locked";

@@ -931,20 +931,33 @@
         game.sensors &&
         game.sensors.length > 0 &&
         MarimbaGame.SensorNetwork &&
-        typeof MarimbaGame.SensorNetwork.getActiveLockedNotice === "function"
+        typeof MarimbaGame.SensorNetwork.getActiveLockedNotice === "function" &&
+        MarimbaGame.SensorNetwork.getActiveLockedNotice(game.sensors)
       ) {
         var lockedSensor = MarimbaGame.SensorNetwork.getActiveLockedNotice(game.sensors);
-        if (lockedSensor) {
-          var nodeTag = lockedSensor.sequenceLabel ? "NODE " + lockedSensor.sequenceLabel : "SENSOR";
-          var missingList =
-            lockedSensor.lastMissingReqLabels && lockedSensor.lastMissingReqLabels.length > 0
-              ? lockedSensor.lastMissingReqLabels.join(" + ")
-              : "PREREQUISITE";
-          bannerText = nodeTag + " LOCKED · ACTIVATE " + missingList + " FIRST";
-          alpha = Math.min(1, lockedSensor.lockedTimerMs / 350);
-          borderColor = "rgba(245, 158, 11, 0.82)";
-          textColor = "#fcd34d";
-        }
+        var nodeTag = lockedSensor.sequenceLabel ? "NODE " + lockedSensor.sequenceLabel : "SENSOR";
+        var missingList =
+          lockedSensor.lastMissingReqLabels && lockedSensor.lastMissingReqLabels.length > 0
+            ? lockedSensor.lastMissingReqLabels.join(" + ")
+            : "PREREQUISITE";
+        bannerText = nodeTag + " LOCKED · ACTIVATE " + missingList + " FIRST";
+        alpha = Math.min(1, lockedSensor.lockedTimerMs / 350);
+        borderColor = "rgba(245, 158, 11, 0.82)";
+        textColor = "#fcd34d";
+      } else if (
+        game.sensors &&
+        game.sensors.length > 0 &&
+        MarimbaGame.SensorNetwork &&
+        typeof MarimbaGame.SensorNetwork.getActiveTimingNotice === "function" &&
+        MarimbaGame.SensorNetwork.getActiveTimingNotice(game.sensors)
+      ) {
+        var timingSensor = MarimbaGame.SensorNetwork.getActiveTimingNotice(game.sensors);
+        var tNodeTag = timingSensor.sequenceLabel ? "NODE " + timingSensor.sequenceLabel : "SENSOR";
+        var windowLabel = MarimbaGame.SensorNetwork.getTimingWindowLabel(timingSensor.timingMode);
+        bannerText = tNodeTag + " OFF-WINDOW · STRIKE ON " + windowLabel;
+        alpha = Math.min(1, timingSensor.timingErrorMs / 350);
+        borderColor = "rgba(251, 146, 60, 0.88)";
+        textColor = "#fed7aa";
       } else if (game.hazardRestartNoticeMs > 0) {
         bannerText = "HAZARD HIT · CHAMBER RESTARTED";
         alpha = Math.min(1, game.hazardRestartNoticeMs / 350);
@@ -1498,22 +1511,78 @@
           var mismatchRatio = sensor.mismatchTimerMs > 0
             ? Math.min(1, sensor.mismatchTimerMs / mismatchMax)
             : 0;
+          var timingErrMax = Constants.BOLOMETER.SENSOR_TIMING_ERROR_MS || 950;
+          var timingErrRatio = sensor.timingErrorMs > 0
+            ? Math.min(1, sensor.timingErrorMs / timingErrMax)
+            : 0;
+          var transitionMax = Constants.BOLOMETER.SENSOR_WINDOW_TRANSITION_MS || 260;
+          var transitionRatio = sensor.windowTransitionMs > 0
+            ? Math.min(1, sensor.windowTransitionMs / transitionMax)
+            : 0;
+          var hasTiming = Boolean(sensor.timingMode);
+          var isWindowOpen = !hasTiming || Boolean(sensor.windowOpen);
+
+          // Beat-synchronized timing halo for Level 4 timing nodes
+          if (hasTiming) {
+            var ringRadius = sensor.radius + 7;
+            ctx.strokeStyle = isWindowOpen
+              ? "rgba(45, 212, 191, 0.25)"
+              : "rgba(100, 116, 139, 0.22)";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(sensor.x, sensor.y, ringRadius, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Active beat arc sweep (top beat = on-beat [0..0.5), bottom beat = off-beat [0.5..1))
+            var phaseAngle = -Math.PI * 0.5 + (sensor.timingPhase || 0) * Math.PI * 2;
+            ctx.strokeStyle = timingErrRatio > 0
+              ? "#fb923c"
+              : (isWindowOpen
+                ? (sensor.closingSoon ? "#fbbf24" : "#2dd4bf")
+                : (sensor.openingSoon ? "#38bdf8" : "rgba(148, 163, 184, 0.5)"));
+            ctx.lineWidth = isWindowOpen ? 2.6 : 1.6;
+            ctx.beginPath();
+            ctx.arc(sensor.x, sensor.y, ringRadius, phaseAngle - 0.55, phaseAngle + 0.55);
+            ctx.stroke();
+
+            // Window open/close transition pulse ring
+            if (transitionRatio > 0) {
+              var expand = sensor.lastWindowTransition === "open"
+                ? (1 - transitionRatio) * 14
+                : transitionRatio * 10;
+              ctx.strokeStyle = sensor.lastWindowTransition === "open"
+                ? "rgba(45, 212, 191, " + (transitionRatio * 0.78).toFixed(3) + ")"
+                : "rgba(245, 158, 11, " + (transitionRatio * 0.65).toFixed(3) + ")";
+              ctx.lineWidth = 1.8;
+              ctx.beginPath();
+              ctx.arc(sensor.x, sensor.y, sensor.radius + 5 + expand, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          }
 
           // Dormant unlocked sensor pylon base
           ctx.fillStyle = "rgba(10, 15, 28, 0.92)";
-          ctx.strokeStyle = mismatchRatio > 0 ? "#ef4444" : band.color;
-          ctx.globalAlpha = mismatchRatio > 0 ? 0.9 : 0.65 + pulse * 0.25;
-          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = mismatchRatio > 0
+            ? "#ef4444"
+            : (timingErrRatio > 0
+              ? "#f97316"
+              : (hasTiming && !isWindowOpen ? "rgba(148, 163, 184, 0.65)" : band.color));
+          ctx.globalAlpha = mismatchRatio > 0 || timingErrRatio > 0
+            ? 0.95
+            : (isWindowOpen ? 0.68 + pulse * 0.27 : 0.45);
+          ctx.lineWidth = isWindowOpen ? 2 : 1.5;
           ctx.beginPath();
           ctx.arc(sensor.x, sensor.y, sensor.radius, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
 
-          // Inner dormant socket core
-          ctx.fillStyle = band.color;
-          ctx.globalAlpha = 0.34 + pulse * 0.18;
+          // Inner dormant socket core (bright when window open, dimmed when waiting)
+          ctx.fillStyle = timingErrRatio > 0
+            ? "#fb923c"
+            : (hasTiming && isWindowOpen ? "#2dd4bf" : band.color);
+          ctx.globalAlpha = isWindowOpen ? 0.42 + pulse * 0.22 : 0.2;
           ctx.beginPath();
-          ctx.arc(sensor.x, sensor.y, 5, 0, Math.PI * 2);
+          ctx.arc(sensor.x, sensor.y, isWindowOpen ? 5.5 : 4, 0, Math.PI * 2);
           ctx.fill();
 
           // Expanding crimson mismatch ripple on wrong-pitch strike
@@ -1533,19 +1602,75 @@
             ctx.stroke();
             ctx.setLineDash([]);
           }
+
+          // Expanding amber-orange timing ripple when struck outside timing window
+          if (timingErrRatio > 0) {
+            ctx.strokeStyle = "rgba(249, 115, 22, " + (timingErrRatio * 0.9).toFixed(3) + ")";
+            ctx.globalAlpha = 1;
+            ctx.lineWidth = 2.2;
+            ctx.setLineDash([2, 3]);
+            ctx.beginPath();
+            ctx.arc(
+              sensor.x,
+              sensor.y,
+              sensor.radius + 5 + (1 - timingErrRatio) * 18,
+              0,
+              Math.PI * 2
+            );
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
         }
 
-        // Badge below sensor node (sequence/pitch, mismatch, or dependency lock)
+        // Top timing-window status pill for ready timing sensors
+        if (!sensor.activated && reqMet && sensor.timingMode) {
+          var tShort = sensor.timingMode === "on-beat" ? "ON" : "OFF";
+          var tStateText;
+          if (sensor.timingErrorMs > 0) {
+            tStateText = "OFF WINDOW";
+          } else if (sensor.windowOpen) {
+            tStateText = sensor.closingSoon ? tShort + " · CLOSING" : tShort + " · OPEN";
+          } else {
+            tStateText = sensor.openingSoon ? tShort + " · OPENING" : tShort + " · WAIT";
+          }
+          ctx.globalAlpha = 1;
+          ctx.font = "700 8px 'Segoe UI', system-ui, sans-serif";
+          var tw = ctx.measureText(tStateText).width + 8;
+          var tx = sensor.x - tw * 0.5;
+          var ty = sensor.y - sensor.radius - 20;
+          ctx.fillStyle = "rgba(7, 10, 18, 0.9)";
+          ctx.strokeStyle = sensor.timingErrorMs > 0
+            ? "rgba(249, 115, 22, 0.9)"
+            : (sensor.windowOpen
+              ? (sensor.closingSoon ? "rgba(251, 191, 36, 0.9)" : "rgba(45, 212, 191, 0.88)")
+              : (sensor.openingSoon ? "rgba(56, 189, 248, 0.78)" : "rgba(148, 163, 184, 0.42)"));
+          ctx.lineWidth = 1;
+          ctx.fillRect(tx, ty, tw, 11);
+          ctx.strokeRect(tx + 0.5, ty + 0.5, tw - 1, 10);
+          ctx.fillStyle = sensor.timingErrorMs > 0
+            ? "#fdba74"
+            : (sensor.windowOpen
+              ? (sensor.closingSoon ? "#fde68a" : "#5eead4")
+              : (sensor.openingSoon ? "#7dd3fc" : "#94a3b8"));
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(tStateText, sensor.x, ty + 6);
+        }
+
+        // Badge below sensor node (sequence/pitch, mismatch, timing error, or dependency lock)
         ctx.globalAlpha = 1;
         ctx.font = "700 9px 'Segoe UI', system-ui, sans-serif";
         var showLocked = !sensor.activated && !reqMet && sensor.lockedTimerMs > 0;
         var showMismatch = !sensor.activated && reqMet && sensor.mismatchTimerMs > 0;
+        var showTimingError = !sensor.activated && reqMet && sensor.timingErrorMs > 0;
         var seqPrefix = sensor.sequenceLabel ? sensor.sequenceLabel + " · " : "";
         var tagText;
         if (showLocked) {
           tagText = "LOCKED · REQ " + missingReqs.join("+");
         } else if (!sensor.activated && !reqMet) {
           tagText = seqPrefix + "REQ " + missingReqs.join("+");
+        } else if (showTimingError) {
+          tagText = "BAD TIMING";
         } else if (showMismatch) {
           tagText = "MISMATCH";
         } else {
@@ -1558,22 +1683,26 @@
         ctx.fillStyle = "rgba(7, 10, 18, 0.88)";
         ctx.strokeStyle = showLocked
           ? "rgba(245, 158, 11, 0.9)"
-          : (showMismatch
-            ? "rgba(239, 68, 68, 0.85)"
-            : (!reqMet
-              ? "rgba(148, 163, 184, 0.38)"
-              : (sensor.activated ? band.color : "rgba(148, 163, 184, 0.45)")));
+          : (showTimingError
+            ? "rgba(249, 115, 22, 0.9)"
+            : (showMismatch
+              ? "rgba(239, 68, 68, 0.85)"
+              : (!reqMet
+                ? "rgba(148, 163, 184, 0.38)"
+                : (sensor.activated ? band.color : "rgba(148, 163, 184, 0.45)"))));
         ctx.lineWidth = 1;
         ctx.fillRect(tagX, tagY, tagW, 12);
         ctx.strokeRect(tagX + 0.5, tagY + 0.5, tagW - 1, 11);
 
         ctx.fillStyle = showLocked
           ? "#fcd34d"
-          : (showMismatch
-            ? "#fca5a5"
-            : (!reqMet
-              ? "#94a3b8"
-              : (sensor.activated ? "#f8fafc" : band.color)));
+          : (showTimingError
+            ? "#fdba74"
+            : (showMismatch
+              ? "#fca5a5"
+              : (!reqMet
+                ? "#94a3b8"
+                : (sensor.activated ? "#f8fafc" : band.color))));
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(tagText, sensor.x, tagY + 6.5);

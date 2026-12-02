@@ -83,6 +83,9 @@
       var c = col || 0;
       var r = row || 0;
       var opts = options || {};
+      var bpm = opts.bpm || Constants.TIMING.DEFAULT_BPM || 100;
+      var beatMs = 60000 / Math.max(1, bpm);
+      var timingMode = opts.timingMode || null;
       return {
         id: typeof id === "number" ? id : c + "_" + r,
         col: c,
@@ -94,9 +97,20 @@
         links: Array.isArray(links) ? links.slice() : [],
         requires: Array.isArray(opts.requires) ? opts.requires.slice() : [],
         sequenceLabel: opts.sequenceLabel || null,
+        bpm: bpm,
+        cycleMs: beatMs * 2,
+        timingMode: timingMode,
+        phaseOffset: opts.phaseOffset || 0,
+        timingPhase: 0,
+        windowOpen: timingMode !== "off-beat",
+        openingSoon: false,
+        closingSoon: false,
+        windowTransitionMs: 0,
+        lastWindowTransition: null,
         activated: false,
         mismatchTimerMs: 0,
         lockedTimerMs: 0,
+        timingErrorMs: 0,
         activateFlashMs: 0,
         lastMismatchPitchIndex: null,
         lastMissingReqLabels: [],
@@ -972,7 +986,7 @@
   };
 
   var SensorNetworkModule = {
-    createFromList: function (sensorDefs) {
+    createFromList: function (sensorDefs, bpm) {
       var list = [];
       if (!sensorDefs || sensorDefs.length === 0) {
         return list;
@@ -982,7 +996,10 @@
         list.push(
           EntitiesModule.createSensor(def.col, def.row, def.pitchIndex, i, def.links, {
             requires: def.requires,
-            sequenceLabel: def.sequenceLabel
+            sequenceLabel: def.sequenceLabel,
+            timingMode: def.timingMode,
+            phaseOffset: def.phaseOffset,
+            bpm: def.bpm || bpm
           })
         );
       }
@@ -1068,6 +1085,184 @@
       return best;
     },
 
+    hasTimingWindows: function (sensors) {
+      if (!sensors || sensors.length === 0) {
+        return false;
+      }
+      for (var i = 0; i < sensors.length; i += 1) {
+        if (sensors[i].timingMode) {
+          return true;
+        }
+      }
+      return false;
+    },
+
+    isPhaseInTimingWindow: function (phase, timingMode) {
+      if (!timingMode) {
+        return true;
+      }
+      if (timingMode === "on-beat") {
+        return phase < 0.5;
+      }
+      if (timingMode === "off-beat") {
+        return phase >= 0.5;
+      }
+      return true;
+    },
+
+    getTimingWindowLabel: function (timingMode) {
+      if (timingMode === "on-beat") {
+        return "ON-BEAT";
+      }
+      if (timingMode === "off-beat") {
+        return "OFF-BEAT";
+      }
+      return "";
+    },
+
+    getTimingShortLabel: function (timingMode) {
+      if (timingMode === "on-beat") {
+        return "ON";
+      }
+      if (timingMode === "off-beat") {
+        return "OFF";
+      }
+      return "";
+    },
+
+    getReadySensorHints: function (sensors) {
+      var hints = [];
+      if (!sensors || sensors.length === 0) {
+        return hints;
+      }
+      for (var i = 0; i < sensors.length; i += 1) {
+        var s = sensors[i];
+        if (!s.activated && this.areRequirementsMet(s, sensors)) {
+          var label = s.sequenceLabel || String(i + 1);
+          var band = BolometerModule.getPitchBand(s.pitchIndex);
+          var note = band ? band.note : "";
+          var timingShort = this.getTimingShortLabel(s.timingMode);
+          var detail = timingShort ? note + "·" + timingShort : note;
+          hints.push(detail ? label + " (" + detail + ")" : label);
+        }
+      }
+      return hints;
+    },
+
+    getActiveTimingNotice: function (sensors) {
+      if (!sensors || sensors.length === 0) {
+        return null;
+      }
+      var best = null;
+      for (var i = 0; i < sensors.length; i += 1) {
+        var s = sensors[i];
+        if (!s.activated && s.timingErrorMs > 0) {
+          if (!best || s.timingErrorMs > best.timingErrorMs) {
+            best = s;
+          }
+        }
+      }
+      return best;
+    },
+
+    getChamberBeatState: function (sensors, chamberElapsedMs) {
+      var elapsed = Math.max(0, chamberElapsedMs || 0);
+      var cycleMs = 1111.111;
+      var hasTiming = false;
+      var anyReadyOpen = false;
+      var hasReadyTiming = false;
+
+      if (sensors && sensors.length > 0) {
+        for (var i = 0; i < sensors.length; i += 1) {
+          var s = sensors[i];
+          if (s.timingMode) {
+            hasTiming = true;
+            if (s.cycleMs) {
+              cycleMs = s.cycleMs;
+            }
+            if (!s.activated && this.areRequirementsMet(s, sensors)) {
+              hasReadyTiming = true;
+              if (s.windowOpen) {
+                anyReadyOpen = true;
+              }
+            }
+          }
+        }
+      }
+
+      var rawPhase = elapsed / cycleMs;
+      var phase = ((rawPhase % 1) + 1) % 1;
+      var isOnBeat = phase < 0.5;
+      return {
+        hasTiming: hasTiming,
+        phase: phase,
+        beatIndex: isOnBeat ? 1 : 2,
+        isOnBeat: isOnBeat,
+        label: isOnBeat ? "Beat 1 · On-Beat" : "Beat 2 · Off-Beat",
+        hasReadyTiming: hasReadyTiming,
+        anyReadyOpen: anyReadyOpen
+      };
+    },
+
+    updateTiming: function (sensors, chamberElapsedMs, deltaMs, audio) {
+      if (!sensors || sensors.length === 0) {
+        return { stateChanged: false };
+      }
+
+      var elapsed = Math.max(0, chamberElapsedMs || 0);
+      var stateChanged = false;
+      var cueOnBeat = null;
+
+      for (var i = 0; i < sensors.length; i += 1) {
+        var sensor = sensors[i];
+        if (!sensor.timingMode) {
+          sensor.windowOpen = true;
+          sensor.openingSoon = false;
+          sensor.closingSoon = false;
+          continue;
+        }
+
+        var cycle = sensor.cycleMs || 1111.111;
+        var rawPhase = elapsed / cycle + (sensor.phaseOffset || 0);
+        var phase = ((rawPhase % 1) + 1) % 1;
+        var wasOpen = sensor.windowOpen;
+        var nextOpen = this.isPhaseInTimingWindow(phase, sensor.timingMode);
+        var isOnBeat = phase < 0.5;
+        var nearMid = phase >= 0.38 && phase < 0.5;
+        var nearWrap = phase >= 0.88 && phase < 1.0;
+
+        sensor.timingPhase = phase;
+        sensor.windowOpen = nextOpen;
+        sensor.closingSoon =
+          nextOpen && (sensor.timingMode === "on-beat" ? nearMid : nearWrap);
+        sensor.openingSoon =
+          !nextOpen && (sensor.timingMode === "off-beat" ? nearMid : nearWrap);
+
+        if (nextOpen !== wasOpen) {
+          sensor.windowTransitionMs =
+            Constants.BOLOMETER.SENSOR_WINDOW_TRANSITION_MS || 260;
+          sensor.lastWindowTransition = nextOpen ? "open" : "close";
+          stateChanged = true;
+          if (cueOnBeat === null) {
+            cueOnBeat = isOnBeat;
+          }
+        }
+      }
+
+      if (
+        cueOnBeat !== null &&
+        deltaMs > 0 &&
+        audio &&
+        typeof audio.playTimingWindowCue === "function"
+      ) {
+        audio.playTimingWindowCue(cueOnBeat);
+      }
+
+      return {
+        stateChanged: stateChanged
+      };
+    },
+
     getProgress: function (sensors) {
       var total = sensors ? sensors.length : 0;
       var active = 0;
@@ -1107,6 +1302,7 @@
           if (!sensor.activated) {
             sensor.lockedTimerMs = Constants.BOLOMETER.SENSOR_LOCKED_MS || 1100;
             sensor.mismatchTimerMs = 0;
+            sensor.timingErrorMs = 0;
             sensor.lastFeedbackType = "locked";
             sensor.lastMissingReqLabels = this.getMissingRequirementLabels(sensor, sensors);
             if (audio && typeof audio.playSensorLocked === "function") {
@@ -1117,6 +1313,18 @@
         }
 
         if (wave.pitchIndex === sensor.pitchIndex) {
+          if (sensor.timingMode && !sensor.windowOpen) {
+            if (!sensor.activated) {
+              sensor.timingErrorMs = Constants.BOLOMETER.SENSOR_TIMING_ERROR_MS || 950;
+              sensor.mismatchTimerMs = 0;
+              sensor.lockedTimerMs = 0;
+              sensor.lastFeedbackType = "timing";
+              if (audio && typeof audio.playSensorTimingFail === "function") {
+                audio.playSensorTimingFail();
+              }
+            }
+            continue;
+          }
           if (!sensor.activated) {
             newlyActivated = true;
             if (audio && typeof audio.playSensorActivate === "function") {
@@ -1128,10 +1336,12 @@
           sensor.activateFlashMs = Constants.BOLOMETER.SENSOR_ACTIVATE_FLASH_MS || 1200;
           sensor.mismatchTimerMs = 0;
           sensor.lockedTimerMs = 0;
+          sensor.timingErrorMs = 0;
           sensor.lastFeedbackType = "activate";
         } else if (!sensor.activated) {
           sensor.mismatchTimerMs = Constants.BOLOMETER.SENSOR_MISMATCH_MS || 900;
           sensor.lockedTimerMs = 0;
+          sensor.timingErrorMs = 0;
           sensor.lastMismatchPitchIndex = wave.pitchIndex;
           sensor.lastFeedbackType = "mismatch";
           if (audio && typeof audio.playSensorMismatch === "function") {
@@ -1155,6 +1365,12 @@
         }
         if (sensor.lockedTimerMs > 0) {
           sensor.lockedTimerMs = Math.max(0, sensor.lockedTimerMs - dt);
+        }
+        if (sensor.timingErrorMs > 0) {
+          sensor.timingErrorMs = Math.max(0, sensor.timingErrorMs - dt);
+        }
+        if (sensor.windowTransitionMs > 0) {
+          sensor.windowTransitionMs = Math.max(0, sensor.windowTransitionMs - dt);
         }
         if (sensor.activateFlashMs > 0) {
           sensor.activateFlashMs = Math.max(0, sensor.activateFlashMs - dt);
