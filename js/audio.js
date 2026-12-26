@@ -6,16 +6,66 @@
   var AudioModule = {
     initialized: false,
     muted: false,
+    masterVolume: 4.5,
     context: null,
+    masterGain: null,
+    compressor: null,
 
     init: function () {
       this.initialized = true;
       this.muted = false;
       this.context = null;
+      this.masterGain = null;
+      this.compressor = null;
+
+      var self = this;
+      if (!this._gestureBound && global && typeof global.addEventListener === "function") {
+        this._gestureBound = true;
+        var onFirstGesture = function () {
+          self.unlock();
+          if (self.context && self.context.state === "running") {
+            global.removeEventListener("pointerdown", onFirstGesture, true);
+            global.removeEventListener("mousedown", onFirstGesture, true);
+            global.removeEventListener("keydown", onFirstGesture, true);
+          }
+        };
+        global.addEventListener("pointerdown", onFirstGesture, true);
+        global.addEventListener("mousedown", onFirstGesture, true);
+        global.addEventListener("keydown", onFirstGesture, true);
+      }
+    },
+
+    ensureOutputChain: function () {
+      if (!this.context) {
+        return null;
+      }
+      if (!this.masterGain) {
+        this.masterGain = this.context.createGain();
+        this.masterGain.gain.value = this.muted ? 0 : this.masterVolume;
+
+        if (typeof this.context.createDynamicsCompressor === "function") {
+          this.compressor = this.context.createDynamicsCompressor();
+          this.compressor.threshold.value = -10;
+          this.compressor.knee.value = 12;
+          this.compressor.ratio.value = 6;
+          this.compressor.attack.value = 0.003;
+          this.compressor.release.value = 0.15;
+          this.masterGain.connect(this.compressor);
+          this.compressor.connect(this.context.destination);
+        } else {
+          this.masterGain.connect(this.context.destination);
+        }
+      }
+      return this.masterGain;
+    },
+
+    getOutputNode: function () {
+      return this.ensureOutputChain() || (this.context ? this.context.destination : null);
     },
 
     unlock: function () {
       if (this.context) {
+        this.ensureOutputChain();
         if (this.context.state === "suspended" && typeof this.context.resume === "function") {
           this.context.resume();
         }
@@ -28,6 +78,10 @@
       }
 
       this.context = new AudioCtx();
+      this.ensureOutputChain();
+      if (this.context.state === "suspended" && typeof this.context.resume === "function") {
+        this.context.resume();
+      }
       return true;
     },
 
@@ -41,21 +95,30 @@
 
     setMuted: function (nextMuted) {
       this.muted = Boolean(nextMuted);
+      if (this.masterGain) {
+        this.masterGain.gain.value = this.muted ? 0 : this.masterVolume;
+      }
     },
 
     toggleMute: function () {
-      this.muted = !this.muted;
+      this.setMuted(!this.muted);
       return this.muted;
     },
 
     canPlaySound: function () {
-      if (!this.initialized || this.muted || !this.context) {
+      if (!this.initialized || this.muted) {
+        return false;
+      }
+      if (!this.context) {
+        this.unlock();
+      }
+      if (!this.context || this.context.state === "closed") {
         return false;
       }
       if (this.context.state === "suspended" && typeof this.context.resume === "function") {
         this.context.resume();
       }
-      return this.context.state === "running";
+      return true;
     },
 
     playTileCrack: function (stage) {
@@ -82,7 +145,7 @@
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.getOutputNode());
         osc.start(now);
         osc.stop(now + 0.07);
         return true;
@@ -112,7 +175,7 @@
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.getOutputNode());
         osc.start(now);
         osc.stop(now + 0.16);
         return true;
@@ -172,7 +235,7 @@
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.getOutputNode());
         osc.start(now);
         osc.stop(now + 0.13);
         return true;
@@ -261,7 +324,7 @@
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.getOutputNode());
         osc.start(now);
         osc.stop(now + 0.05);
         return true;
@@ -290,7 +353,7 @@
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.getOutputNode());
         osc.start(now);
         osc.stop(now + 0.12);
         return true;
@@ -319,7 +382,7 @@
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.getOutputNode());
         osc.start(now);
         osc.stop(now + 0.07);
         return true;
@@ -348,7 +411,7 @@
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.getOutputNode());
         osc.start(now);
         osc.stop(now + 0.2);
         return true;
@@ -466,7 +529,7 @@
         bodyGain.gain.linearRampToValueAtTime(0.036, now + 0.008);
         bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
         bodyOsc.connect(bodyGain);
-        bodyGain.connect(ctx.destination);
+        bodyGain.connect(this.getOutputNode());
         bodyOsc.start(now);
         bodyOsc.stop(now + 0.2);
 
@@ -478,7 +541,7 @@
         knockGain.gain.linearRampToValueAtTime(0.009, now + 0.003);
         knockGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.036);
         knockOsc.connect(knockGain);
-        knockGain.connect(ctx.destination);
+        knockGain.connect(this.getOutputNode());
         knockOsc.start(now);
         knockOsc.stop(now + 0.04);
         return true;
@@ -507,7 +570,7 @@
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.getOutputNode());
         osc.start(now);
         osc.stop(now + 0.08);
         return true;
@@ -567,7 +630,7 @@
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.105);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.getOutputNode());
         osc.start(now);
         osc.stop(now + 0.11);
         return true;

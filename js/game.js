@@ -7,11 +7,13 @@
   var MENU_PANELS = Object.freeze({
     NONE: "NONE",
     MAIN: "MAIN",
+    LEVEL_SELECT: "LEVEL_SELECT",
     HOW_TO_PLAY: "HOW_TO_PLAY",
     SETTINGS: "SETTINGS",
     LEVEL_COMPLETE: "LEVEL_COMPLETE",
     LEVEL_PLACEHOLDER: "LEVEL_PLACEHOLDER",
     PAUSED: "PAUSED",
+    TIMEOUT: "TIMEOUT",
     VICTORY: "VICTORY"
   });
 
@@ -46,6 +48,7 @@
     currentLevel: null,
     elapsedMs: 0,
     chamberElapsedMs: 0,
+    timeLimitMs: 0,
     totalCampaignElapsedMs: 0,
     fallCount: 0,
     hazardHitCount: 0,
@@ -107,6 +110,10 @@
       this.lockedExitNoticeMs = 0;
       this.hazardRestartNoticeMs = 0;
       this.chamberElapsedMs = 0;
+      this.timeLimitMs =
+        this.currentLevel && typeof this.currentLevel.timeLimitSec === "number"
+          ? this.currentLevel.timeLimitSec * 1000
+          : 0;
       this.levelCompleteStats = null;
       if (this.modules && this.modules.Input) {
         this.modules.Input.reset();
@@ -139,7 +146,12 @@
     },
 
     startFromMenu: function () {
-      this.currentLevelNumber = 1;
+      this.startLevel(1);
+    },
+
+    startLevel: function (levelNumber) {
+      var target = Number(levelNumber) || 1;
+      this.currentLevelNumber = Math.max(1, Math.min(Constants.TOTAL_LEVELS, target));
       this.fallCount = 0;
       this.hazardHitCount = 0;
       this.totalCampaignElapsedMs = 0;
@@ -222,6 +234,10 @@
           : null;
 
       this.chamberElapsedMs = 0;
+      this.timeLimitMs =
+        this.currentLevel && typeof this.currentLevel.timeLimitSec === "number"
+          ? this.currentLevel.timeLimitSec * 1000
+          : 0;
       if (
         MarimbaGame.SensorNetwork &&
         this.sensors &&
@@ -245,7 +261,8 @@
       if (
         this.state === Constants.GAME_STATES.TITLE &&
         (this.activeMenuPanel === MENU_PANELS.HOW_TO_PLAY ||
-          this.activeMenuPanel === MENU_PANELS.SETTINGS)
+          this.activeMenuPanel === MENU_PANELS.SETTINGS ||
+          this.activeMenuPanel === MENU_PANELS.LEVEL_SELECT)
       ) {
         this.openMenuPanel(MENU_PANELS.MAIN);
         return true;
@@ -337,6 +354,11 @@
 
       this.chamberElapsedMs += dtMs;
       this.totalCampaignElapsedMs += dtMs;
+      if (this.timeLimitMs > 0 && this.chamberElapsedMs >= this.timeLimitMs) {
+        this.handleTimeOut();
+        return;
+      }
+      this.syncTimerHud();
       if (this.exitUnlockFlashMs > 0) {
         this.exitUnlockFlashMs = Math.max(0, this.exitUnlockFlashMs - dtMs);
       }
@@ -421,6 +443,18 @@
     handlePlayerFall: function () {
       this.fallCount += 1;
       this.enterGameReady();
+    },
+
+    handleTimeOut: function () {
+      if (this.modules && this.modules.Input) {
+        this.modules.Input.reset();
+      }
+      this.activeMenuPanel = MENU_PANELS.TIMEOUT;
+      this.state = Constants.GAME_STATES.FAILED;
+      this.syncUi();
+      if (this.ui && this.ui.btnTimeoutRetry && typeof this.ui.btnTimeoutRetry.focus === "function") {
+        this.ui.btnTimeoutRetry.focus();
+      }
     },
 
     updateBolometer: function (deltaMs) {
@@ -778,18 +812,22 @@
     },
 
     syncPausePanel: function () {
-      if (!this.ui || !this.ui.pauseKicker) {
-        return;
-      }
       var levelName = this.currentLevel ? this.currentLevel.name : "Resonance Chamber";
-      this.ui.pauseKicker.textContent =
-        "Chamber " + this.currentLevelNumber + " · " + levelName;
+      if (this.ui && this.ui.pauseKicker) {
+        this.ui.pauseKicker.textContent =
+          "Chamber " + this.currentLevelNumber + " · " + levelName;
+      }
+      if (this.ui && this.ui.timeoutKicker) {
+        this.ui.timeoutKicker.textContent =
+          "Chamber " + this.currentLevelNumber + " · " + levelName;
+      }
     },
 
     syncHud: function () {
       if (!this.ui) {
         return;
       }
+      this.syncTimerHud();
 
       var isTitle = this.state === Constants.GAME_STATES.TITLE;
       var progress = isTitle
@@ -965,6 +1003,30 @@
       }
     },
 
+    syncTimerHud: function () {
+      if (!this.ui || !this.ui.hudTimer) {
+        return;
+      }
+      if (this.state === Constants.GAME_STATES.TITLE || this.timeLimitMs <= 0) {
+        this.ui.hudTimer.textContent = "Standby";
+        if (this.ui.hudTimerPill) {
+          this.ui.hudTimerPill.classList.remove("is-dampening");
+        }
+        return;
+      }
+      var remainingMs = Math.max(0, this.timeLimitMs - this.chamberElapsedMs);
+      var remainingSec = Math.ceil(remainingMs / 1000);
+      var mins = Math.floor(remainingSec / 60);
+      var secs = remainingSec % 60;
+      this.ui.hudTimer.textContent = mins + ":" + (secs < 10 ? "0" + secs : String(secs));
+      if (this.ui.hudTimerPill) {
+        this.ui.hudTimerPill.classList.toggle(
+          "is-dampening",
+          this.state === Constants.GAME_STATES.PLAYING && remainingSec <= 15
+        );
+      }
+    },
+
     syncLevelCompletePanel: function () {
       if (!this.ui) {
         return;
@@ -1060,12 +1122,16 @@
       var showOverlay =
         this.state === Constants.GAME_STATES.TITLE ||
         this.state === Constants.GAME_STATES.PAUSED ||
+        this.state === Constants.GAME_STATES.FAILED ||
         this.state === Constants.GAME_STATES.LEVEL_COMPLETE ||
         this.state === Constants.GAME_STATES.VICTORY;
       this.ui.overlay.classList.toggle("is-hidden", !showOverlay);
 
       if (this.ui.menuMain) {
         this.ui.menuMain.hidden = this.activeMenuPanel !== MENU_PANELS.MAIN;
+      }
+      if (this.ui.menuLevelSelect) {
+        this.ui.menuLevelSelect.hidden = this.activeMenuPanel !== MENU_PANELS.LEVEL_SELECT;
       }
       if (this.ui.menuHowTo) {
         this.ui.menuHowTo.hidden = this.activeMenuPanel !== MENU_PANELS.HOW_TO_PLAY;
@@ -1075,6 +1141,9 @@
       }
       if (this.ui.menuPause) {
         this.ui.menuPause.hidden = this.activeMenuPanel !== MENU_PANELS.PAUSED;
+      }
+      if (this.ui.menuTimeout) {
+        this.ui.menuTimeout.hidden = this.activeMenuPanel !== MENU_PANELS.TIMEOUT;
       }
       if (this.ui.menuLevelComplete) {
         this.ui.menuLevelComplete.hidden = this.activeMenuPanel !== MENU_PANELS.LEVEL_COMPLETE;

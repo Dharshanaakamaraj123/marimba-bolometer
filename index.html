@@ -50,6 +50,10 @@
           <span id="hud-beat-label" class="hud-label">Dampener Beat</span>
           <span id="hud-beat" class="hud-value">Standby</span>
         </div>
+        <div id="hud-timer-pill" class="hud-pill">
+          <span class="hud-label">Time</span>
+          <span id="hud-timer" class="hud-value">Standby</span>
+        </div>
       </div>
 
       <div class="hud-actions">
@@ -92,6 +96,9 @@
             <button id="btn-play" type="button" class="menu-btn menu-btn--primary">
               PLAY
             </button>
+            <button id="btn-level-select" type="button" class="menu-btn">
+              SELECT CHAMBER
+            </button>
             <button id="btn-how-to-play" type="button" class="menu-btn">
               HOW TO PLAY
             </button>
@@ -99,6 +106,49 @@
               SETTINGS
             </button>
           </nav>
+        </section>
+
+        <!-- Level Selection Modal Panel (All 5 Chambers Unlocked) -->
+        <section
+          id="menu-level-select"
+          class="menu-card menu-card--panel menu-card--narrow"
+          aria-label="Select Chamber"
+          hidden
+        >
+          <div class="panel-header">
+            <span class="panel-kicker">All 5 Chambers Unlocked</span>
+            <h2 class="panel-title">SELECT CHAMBER</h2>
+          </div>
+
+          <div class="panel-body level-select-grid" role="list">
+            <button type="button" class="level-select-btn" data-select-level="1">
+              <span class="level-select-num">Chamber 1</span>
+              <span class="level-select-name">Resonance Chamber</span>
+            </button>
+            <button type="button" class="level-select-btn" data-select-level="2">
+              <span class="level-select-num">Chamber 2</span>
+              <span class="level-select-name">Fragile Keys</span>
+            </button>
+            <button type="button" class="level-select-btn" data-select-level="3">
+              <span class="level-select-num">Chamber 3</span>
+              <span class="level-select-name">Off-Beat Mutes</span>
+            </button>
+            <button type="button" class="level-select-btn" data-select-level="4">
+              <span class="level-select-num">Chamber 4</span>
+              <span class="level-select-name">Syncopated Bridges</span>
+            </button>
+            <button type="button" class="level-select-btn" data-select-level="5">
+              <span class="level-select-num">Chamber 5</span>
+              <span class="level-select-name">The Grand Bolometer Vault</span>
+            </button>
+          </div>
+
+          <div class="panel-footer">
+            <span class="esc-hint">Press ESC to return</span>
+            <button id="btn-level-select-close" type="button" class="menu-btn menu-btn--secondary">
+              BACK
+            </button>
+          </div>
         </section>
 
         <!-- How To Play Modal Panel -->
@@ -416,6 +466,25 @@
           <span class="esc-hint placeholder-esc-hint">
             Press P to resume · ESC to return to main menu
           </span>
+        </section>
+
+        <!-- Time Up / Retry Overlay Card -->
+        <section
+          id="menu-timeout"
+          class="menu-card menu-card--complete"
+          aria-label="Time Up"
+          hidden
+        >
+          <span id="timeout-kicker" class="panel-kicker">Chamber 1 · Resonance Chamber</span>
+          <h2 id="timeout-title" class="panel-title complete-title">TIME UP</h2>
+          <p class="complete-subtitle">
+            The chamber timer reached 0:00 before the exit was unlocked.
+          </p>
+          <div class="complete-actions">
+            <button id="btn-timeout-retry" type="button" class="menu-btn menu-btn--primary">
+              RETRY
+            </button>
+          </div>
         </section>
 
         <!-- Level Complete Overlay Card -->

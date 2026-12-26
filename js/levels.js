@@ -138,6 +138,7 @@
       id: 1,
       name: "Resonance Chamber",
       bpm: 90,
+      timeLimitSec: 90,
       theme: "resonance",
       grid: parseGrid(LEVEL_1_LAYOUT),
       heatSources: [
@@ -151,6 +152,7 @@
       id: 2,
       name: "Fragile Keys",
       bpm: 96,
+      timeLimitSec: 80,
       theme: "fragile-keys",
       grid: parseGrid(LEVEL_2_LAYOUT),
       heatSources: [],
@@ -173,6 +175,7 @@
       id: 3,
       name: "Off-Beat Mutes",
       bpm: 100,
+      timeLimitSec: 70,
       theme: "offbeat-maze",
       grid: parseGrid(LEVEL_3_LAYOUT),
       heatSources: [],
@@ -187,16 +190,21 @@
       dampeners: [],
       hazards: [
         { waypoints: [{ col: 11, row: 1 }, { col: 5, row: 1 }], speed: 115 },
-        { waypoints: [{ col: 19, row: 9 }, { col: 25, row: 9 }], speed: 125 },
         { waypoints: [{ col: 3, row: 15 }, { col: 9, row: 15 }], speed: 115 },
         {
           waypoints: [
-            { col: 15, row: 15 },
-            { col: 19, row: 15 },
-            { col: 19, row: 13 },
-            { col: 17, row: 13 }
+            { col: 27, row: 9 },
+            { col: 27, row: 15 },
+            { col: 21, row: 15 }
           ],
-          speed: 120
+          speed: 95
+        },
+        {
+          waypoints: [
+            { col: 12, row: 15 },
+            { col: 19, row: 15 }
+          ],
+          speed: 95
         }
       ]
     },
@@ -204,6 +212,7 @@
       id: 4,
       name: "Syncopated Bridges",
       bpm: 108,
+      timeLimitSec: 60,
       theme: "syncopated-bridges",
       grid: parseGrid(LEVEL_4_LAYOUT),
       heatSources: [],
@@ -222,6 +231,7 @@
       id: 5,
       name: "The Grand Bolometer Vault",
       bpm: 116,
+      timeLimitSec: 50,
       theme: "grand-vault",
       grid: parseGrid(LEVEL_5_LAYOUT),
       heatSources: [],

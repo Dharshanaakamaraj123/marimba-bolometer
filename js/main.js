@@ -43,19 +43,28 @@
         hudBeat: document.getElementById("hud-beat"),
         hudBeatLabel: document.getElementById("hud-beat-label"),
         hudBeatPill: document.getElementById("hud-beat-pill"),
+        hudTimer: document.getElementById("hud-timer"),
+        hudTimerPill: document.getElementById("hud-timer-pill"),
         hudStatus: document.getElementById("hud-status"),
         btnMenu: document.getElementById("btn-menu"),
         btnMute: document.getElementById("btn-mute"),
         btnRestart: document.getElementById("btn-restart"),
         overlay: document.getElementById("game-overlay"),
         menuMain: document.getElementById("menu-main"),
+        menuLevelSelect: document.getElementById("menu-level-select"),
         menuHowTo: document.getElementById("menu-howto"),
         menuSettings: document.getElementById("menu-settings"),
         menuLevelComplete: document.getElementById("menu-level-complete"),
         menuLevelPlaceholder: document.getElementById("menu-level-placeholder"),
         menuVictory: document.getElementById("menu-victory"),
         menuPause: document.getElementById("menu-pause"),
+        menuTimeout: document.getElementById("menu-timeout"),
+        timeoutKicker: document.getElementById("timeout-kicker"),
+        btnTimeoutRetry: document.getElementById("btn-timeout-retry"),
         btnPlay: document.getElementById("btn-play"),
+        btnLevelSelect: document.getElementById("btn-level-select"),
+        btnLevelSelectClose: document.getElementById("btn-level-select-close"),
+        levelSelectButtons: document.querySelectorAll("[data-select-level]"),
         btnHowToPlay: document.getElementById("btn-how-to-play"),
         btnSettings: document.getElementById("btn-settings"),
         btnHowToClose: document.getElementById("btn-howto-close"),
@@ -122,6 +131,27 @@
         ui.btnPlay.addEventListener("click", function () {
           Game.startFromMenu();
         });
+      }
+
+      if (ui.btnLevelSelect) {
+        ui.btnLevelSelect.addEventListener("click", function () {
+          Game.openMenuPanel(Game.MENU_PANELS.LEVEL_SELECT);
+        });
+      }
+
+      if (ui.btnLevelSelectClose) {
+        ui.btnLevelSelectClose.addEventListener("click", function () {
+          Game.openMenuPanel(Game.MENU_PANELS.MAIN);
+        });
+      }
+
+      if (ui.levelSelectButtons) {
+        for (var l = 0; l < ui.levelSelectButtons.length; l += 1) {
+          ui.levelSelectButtons[l].addEventListener("click", function () {
+            var levelNum = Number(this.getAttribute("data-select-level")) || 1;
+            Game.startLevel(levelNum);
+          });
+        }
       }
 
       if (ui.btnHowToPlay) {
@@ -250,6 +280,12 @@
       if (ui.btnPauseMenu) {
         ui.btnPauseMenu.addEventListener("click", function () {
           Game.showMainMenu();
+        });
+      }
+
+      if (ui.btnTimeoutRetry) {
+        ui.btnTimeoutRetry.addEventListener("click", function () {
+          Game.replayCurrentLevel();
         });
       }
 
